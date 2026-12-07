@@ -19,11 +19,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "20"
       - name: Run the full Atlas test suite (stdlib only, no installs needed)
@@ -36,8 +36,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Unit tests (rules, execution model, source hygiene)
@@ -50,7 +50,7 @@ jobs:
         run: python strategies/xauusd_ema50/backtest/strategy_ideas.py
       - name: The committed reports must match fresh runs exactly
         run: git diff --exit-code -- strategies/xauusd_ema50/reports/python_backtest strategies/xauusd_ema50/reports/meta_label strategies/xauusd_ema50/reports/strategy_ideas
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: xauusd-ema50-backtest-report
           path: |
@@ -63,6 +63,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Audit MQL5 and Pine sources
         run: python strategies/xauusd_ema50/tools/audit.py
