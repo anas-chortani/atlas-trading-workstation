@@ -38,13 +38,28 @@ STRATEGIES = [
                     "completed candle breaks the prior 20-bar Donchian boundary with EMA50/200 trend, rising ADX and "
                     "+DI/-DI agreement. Targets 2.5R because trend-following edges depend on larger winners.",
      "asset_classes": ["crypto"]},
-    {"id": "liquidity_sweep_reversal", "name": "BTC liquidity sweep + structure shift",
-     "description": "Crypto only. In an EMA50/200 trend, price dips into value (EMA50), wicks beyond a confirmed swing "
+    {"id": "liquidity_sweep_reversal", "name": "Liquidity sweep + structure shift",
+     "description": "Bitcoin and gold. In an EMA50/200 trend, price dips into value (EMA50), wicks beyond a confirmed swing "
                     "low/high to take resting stops and closes back inside (swing failure), then a completed candle "
                     "breaks the local structure (market-structure shift). A fair value gap touched by the sweep adds "
                     "confluence. Stop goes beyond the sweep wick; target 2R.",
-     "asset_classes": ["crypto"]},
+     "asset_classes": ["crypto", "metal"]},
+    {"id": "gold_session_breakout", "name": "Gold Asian-range session breakout",
+     "description": "Gold only. The 00:00-07:00 UTC Asian range sets the day's first boundaries; gold's volatility "
+                    "clusters in the London and New York sessions. The first completed candle of 07:00-17:00 UTC that "
+                    "closes beyond the Asian high/low, with the EMA200 trend, a rising EMA50, a strong body and "
+                    "non-extreme RSI, is the trigger. One breakout per side per day; target 2R.",
+     "asset_classes": ["metal"]},
 ]
+# Gold (XAUUSD) behaviour, from the evidence reviewed for v1.0:
+# - Volatility clusters around the London open and the New York session, and is
+#   lowest in the Asian session and the daily rollover (CFD daily break).
+# - Time-series momentum / trend-following has the longest published record in gold.
+# - Intraday mean reversion is weaker; range-edge rejection is therefore only
+#   allowed in the quiet Asian session, never into London/New York expansion.
+GOLD_ASIA_END_HOUR = 7
+GOLD_ACTIVE_HOURS = range(7, 17)
+GOLD_ROLLOVER_HOURS = {21, 22}
 # Mean reversion at range edges is disabled for crypto: Bitcoin's documented
 # behaviour is trend/momentum-dominated and range edges fail violently during
 # liquidation cascades. Forex and gold keep all original strategies unchanged.
@@ -293,25 +308,92 @@ def _liquidity_sweep_at(candles, features, index):
     return None
 
 
+def _gold_session_breakout_at(candles, features, index):
+    """First London/New York close beyond today's Asian (00:00-07:00 UTC) range.
+
+    Uses only completed bars of the same UTC day. Intraday timeframes up to H1.
+    """
+    if index < 201:
+        return None
+    bar, f = candles[index], features[index]
+    step = bar.timestamp - candles[index - 1].timestamp
+    if step <= 0 or step > 3600:
+        return None
+    hour = time.gmtime(bar.timestamp).tm_hour
+    if hour not in GOLD_ACTIVE_HOURS:
+        return None
+    atr = f.get("atr14")
+    if not _finite(atr) or atr <= 0 or any(not _finite(f.get(k)) for k in ("ema50", "ema200", "rsi14")):
+        return None
+    day = bar.timestamp - bar.timestamp % 86400
+    asia_end = day + GOLD_ASIA_END_HOUR * 3600
+    asia, session = [], []
+    k = index - 1
+    while k >= 0 and candles[k].timestamp >= day:
+        (asia if candles[k].timestamp < asia_end else session).append(candles[k])
+        k -= 1
+    if len(asia) < .7 * (GOLD_ASIA_END_HOUR * 3600 / step):
+        return None
+    high, low = max(c.high for c in asia), min(c.low for c in asia)
+    width = high - low
+    if not 1.0 * atr <= width <= 8 * atr:
+        return None
+    earlier = features[index - 5].get("ema50")
+    span, body = bar.high - bar.low, abs(bar.close - bar.open)
+    if not _finite(earlier) or span <= 0 or span > 3 * atr or body < .5 * span:
+        return None
+    common = {"strategy": "gold_session_breakout", "quality": 87, "lower": low, "upper": high,
+              "reward_multiple": 2}
+    reasons = [f"Today's Asian range (00:00-07:00 UTC) spans {width / atr:.1f} ATR; this is the first session close beyond it.",
+               "Gold volatility clusters in the London/New York hours, when breakouts of the quiet Asian range can extend.",
+               None,
+               "The breakout candle has a strong body and RSI is not at an exhausted extreme."]
+    if (bar.close > high + .1 * atr and candles[index - 1].close <= high and all(c.close <= high for c in session)
+            and bar.close > f["ema200"] and f["ema50"] > earlier and bar.close >= bar.low + .7 * span
+            and 50 <= f["rsi14"] <= 78):
+        reasons[2] = "Price is above EMA200 with a rising EMA50, so the breakout is with the trend."
+        return {**common, "direction": "BUY", "level": high, "reasons": reasons}
+    if (bar.close < low - .1 * atr and candles[index - 1].close >= low and all(c.close >= low for c in session)
+            and bar.close < f["ema200"] and f["ema50"] < earlier and bar.close <= bar.high - .7 * span
+            and 22 <= f["rsi14"] <= 50):
+        reasons[2] = "Price is below EMA200 with a falling EMA50, so the breakout is with the trend."
+        return {**common, "direction": "SELL", "level": low, "reasons": reasons}
+    return None
+
+
+def _combine(found):
+    found = [item for item in found if item]
+    if not found:
+        return None
+    if any(item.get("conflict") for item in found) or len({item["direction"] for item in found}) > 1:
+        return {"conflict": True, "reasons": ["The strategies disagree on direction. Wait for a clearer setup."]}
+    return max(found, key=lambda item: (item["quality"], item["strategy"]))
+
+
 def _candidate_at(candles, features, index, asset_class="fx"):
     """Return only setups confirmed at this close, never a remembered old signal.
 
-    ``asset_class`` selects the strategy set. Forex/gold behaviour is unchanged;
-    crypto adds the squeeze breakout and disables range-edge mean reversion.
+    ``asset_class`` selects the strategy set. Forex behaviour is unchanged.
+    Crypto adds the squeeze breakout and liquidity sweep and disables range-edge
+    mean reversion. Gold adds the Asian-range session breakout and liquidity
+    sweep, allows range rejection only in the Asian session and skips rollover.
     """
     if index < 200:
         return None
     if asset_class == "crypto":
         if _volatility_shock(features, index):
             return None
-        found = [item for item in (_squeeze_breakout_at(candles, features, index),
-                                   _liquidity_sweep_at(candles, features, index),
-                                   _base_candidate_at(candles, features, index, disabled=CRYPTO_DISABLED)) if item]
-        if not found:
+        return _combine([_squeeze_breakout_at(candles, features, index),
+                         _liquidity_sweep_at(candles, features, index),
+                         _base_candidate_at(candles, features, index, disabled=CRYPTO_DISABLED)])
+    if asset_class == "metal":
+        hour = time.gmtime(candles[index].timestamp).tm_hour
+        if hour in GOLD_ROLLOVER_HOURS or _volatility_shock(features, index):
             return None
-        if any(item.get("conflict") for item in found) or len({item["direction"] for item in found}) > 1:
-            return {"conflict": True, "reasons": ["The strategies disagree on direction. Wait for a clearer setup."]}
-        return max(found, key=lambda item: (item["quality"], item["strategy"]))
+        disabled = frozenset() if hour < GOLD_ASIA_END_HOUR else frozenset({"range_rejection"})
+        return _combine([_gold_session_breakout_at(candles, features, index),
+                         _liquidity_sweep_at(candles, features, index),
+                         _base_candidate_at(candles, features, index, disabled=disabled)])
     return _base_candidate_at(candles, features, index)
 
 
@@ -502,6 +584,122 @@ def _historical_window(candles, features, latest_candidate, latest_plan, spec, b
             "disclaimer": "Too few comparable resolved examples for a historical estimate. This is a planning range, not a closing-time prediction. SL/TP can be reached earlier, later or never."}
 
 
+LAB_HORIZON = 32
+LAB_MIN_TRADES = 20
+LAB_OOS_FRACTION = .3
+_LAB_CACHE: dict = {}
+
+
+def _lab_stats(trades):
+    if not trades:
+        return {"trades": 0, "win_rate": None, "profit_factor": None, "expectancy_r": None,
+                "total_r": 0.0, "max_drawdown_r": 0.0}
+    results = [t["r"] for t in trades]
+    gains = sum(r for r in results if r > 0)
+    losses = -sum(r for r in results if r <= 0)
+    equity = peak = drawdown = 0.0
+    for r in results:
+        equity += r
+        peak = max(peak, equity)
+        drawdown = max(drawdown, peak - equity)
+    return {"trades": len(results), "win_rate": round(sum(r > 0 for r in results) / len(results), 4),
+            "profit_factor": round(gains / losses, 3) if losses > 0 else None,
+            "expectancy_r": round(sum(results) / len(results), 4), "total_r": round(sum(results), 3),
+            "max_drawdown_r": round(drawdown, 3)}
+
+
+def _lab_verdict(all_stats, oos_stats):
+    if all_stats["trades"] < LAB_MIN_TRADES or oos_stats["trades"] < 8:
+        return "insufficient", "Too few resolved examples to judge this setup on the loaded history."
+    pf = all_stats["profit_factor"] or 0
+    if oos_stats["expectancy_r"] > 0 and all_stats["expectancy_r"] > 0 and pf >= 1.1:
+        return "supported", "Positive after modelled costs both overall and in the most recent (out-of-sample) 30%."
+    if oos_stats["expectancy_r"] <= 0 and all_stats["expectancy_r"] <= 0:
+        return "not_supported", "Negative after modelled costs overall and in the most recent 30%. Treat signals with caution."
+    return "mixed", "Results change sign between earlier and recent history; the edge is unstable."
+
+
+def strategy_lab(candles, features, spec, asset_class="fx", bar_seconds=BAR_SECONDS):
+    """Cost-aware, non-overlapping replay of every strategy in the selected set.
+
+    Entry is the NEXT bar's open and only if it is inside the plan's entry zone.
+    A bar touching both SL and TP counts as a loss (conservative). Trades still
+    open after LAB_HORIZON bars exit at that bar's close. Returns R-multiples net
+    of the plan's modelled cost allowance; the last 30% is reported separately
+    as an out-of-sample check. Historical replay only, never a forecast.
+    """
+    key = (spec.get("symbol"), asset_class, bar_seconds, len(candles),
+           candles[-1].timestamp if candles else 0, candles[-1].close if candles else 0)
+    if key in _LAB_CACHE:
+        return _LAB_CACHE[key]
+    trades, index, end = [], 200, len(candles) - LAB_HORIZON - 2
+    while index <= end:
+        candidate = _candidate_at(candles, features, index, asset_class)
+        plan = (_plan(candles, features, index, candidate, spec)
+                if candidate and not candidate.get("conflict") else None)
+        nxt = candles[index + 1]
+        if (plan is None or nxt.timestamp != candles[index].timestamp + bar_seconds
+                or not plan["entry"]["low"] <= nxt.open <= plan["entry"]["high"]):
+            index += 1
+            continue
+        buy = candidate["direction"] == "BUY"
+        entry, stop, target = nxt.open, plan["stop_loss"], plan["take_profit"]
+        risk = abs(entry - stop)
+        if risk <= 0:
+            index += 1
+            continue
+        exit_price, exit_index = None, None
+        for step in range(1, LAB_HORIZON + 1):
+            bar = candles[index + step]
+            if bar.timestamp != candles[index].timestamp + step * bar_seconds:
+                break
+            hit_stop = bar.low <= stop if buy else bar.high >= stop
+            hit_target = bar.high >= target if buy else bar.low <= target
+            if hit_stop:
+                exit_price = min(stop, bar.open) if buy else max(stop, bar.open)
+            elif hit_target:
+                exit_price = target
+            elif step == LAB_HORIZON:
+                exit_price = bar.close
+            if exit_price is not None:
+                exit_index = index + step
+                break
+        if exit_price is None:
+            index += 1
+            continue
+        move = (exit_price - entry) if buy else (entry - exit_price)
+        trades.append({"strategy": candidate["strategy"], "direction": candidate["direction"],
+                       "opened_at": nxt.timestamp,
+                       "r": round((move - plan["cost_allowance"]) / risk, 4)})
+        index = exit_index + 1
+    split = int(len(trades) * (1 - LAB_OOS_FRACTION))
+    rows = []
+    allowed = [s for s in STRATEGIES if asset_class in s.get("asset_classes", ["fx", "metal", "crypto"])
+               and not (asset_class == "crypto" and s["id"] in CRYPTO_DISABLED)]
+    for item in allowed:
+        own = [t for t in trades if t["strategy"] == item["id"]]
+        own_split = int(len(own) * (1 - LAB_OOS_FRACTION))
+        overall, oos = _lab_stats(own), _lab_stats(own[own_split:])
+        verdict, note = _lab_verdict(overall, oos)
+        rows.append({"id": item["id"], "name": item["name"], "overall": overall,
+                     "out_of_sample": oos, "verdict": verdict, "note": note})
+    overall, oos = _lab_stats(trades), _lab_stats(trades[split:])
+    verdict, note = _lab_verdict(overall, oos)
+    result = {"method": "next_open_entry_cost_aware_replay", "horizon_bars": LAB_HORIZON,
+              "bars_tested": len(candles), "from": candles[0].timestamp if candles else None,
+              "to": candles[-1].timestamp + bar_seconds if candles else None,
+              "portfolio": {"overall": overall, "out_of_sample": oos, "verdict": verdict, "note": note},
+              "strategies": rows,
+              "equity_r": [round(sum(t["r"] for t in trades[:k + 1]), 3) for k in range(len(trades))][-300:],
+              "disclaimer": ("Historical replay of provider candles with a modelled cost allowance. Conservative "
+                             "same-bar SL/TP handling, no slippage model, no swaps. Past results do not predict "
+                             "future returns.")}
+    if len(_LAB_CACHE) > 12:
+        _LAB_CACHE.clear()
+    _LAB_CACHE[key] = result
+    return result
+
+
 def _line(kind, start, end, price, label):
     return {"kind": kind, "points": [{"timestamp": start, "price": price}, {"timestamp": end, "price": price}],
             "label": label, "color": COLORS[kind]}
@@ -633,7 +831,22 @@ def _analyze_one(symbol, candles, supplied_specs, context, now, timeframe="M15")
         weekday = time.gmtime(last_close).tm_wday
         if weekday >= 5:
             result["liquidity_note"] = "Weekend crypto liquidity is usually thinner; spreads and gaps can be larger than modelled."
+    elif asset == "metal":
+        result["strategy_set"] = [item["id"] for item in STRATEGIES if "metal" in item.get("asset_classes", ["metal"])]
+        hour = time.gmtime(candles[-1].timestamp).tm_hour
+        result["session"] = ("rollover" if hour in GOLD_ROLLOVER_HOURS else "asia" if hour < GOLD_ASIA_END_HOUR
+                             else "london_newyork" if hour in GOLD_ACTIVE_HOURS else "late_us")
+        if _volatility_shock(features, len(candles) - 1):
+            blockers.append("Volatility shock: ATR is over 2.5x its recent median. Gold entries pause until it normalises.")
+        if hour in GOLD_ROLLOVER_HOURS:
+            blockers.append("Gold daily rollover (21:00-23:00 UTC): spreads widen and liquidity thins. No new entries.")
+        elif result["session"] == "asia":
+            result["liquidity_note"] = "Asian session: gold is usually quietest now. Only range setups are allowed until 07:00 UTC."
     result["blockers"], result["quote_age_seconds"] = blockers, quote_age
+    try:
+        result["strategy_lab"] = strategy_lab(candles, features, {**spec, "symbol": symbol}, asset, bar_seconds)
+    except (ValueError, KeyError, TypeError, ZeroDivisionError):
+        result["strategy_lab"] = None
     if not candidate:
         result["patterns"] = [{"name": "Support and resistance structure", "status": "emerging", "direction": result["trend"],
                                "evidence": ["Boundaries use earlier completed candles; a confirmed entry trigger is still missing."]}]

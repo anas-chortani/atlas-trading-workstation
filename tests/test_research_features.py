@@ -173,7 +173,7 @@ class CausalFeatureTests(unittest.TestCase):
         self.assertNotEqual(other["provenance"]["fingerprint"],fingerprint)
 
     def test_group_count_is_bounded_and_lower_timeframes_are_never_upsampled(self):
-        self.assertLessEqual(len(_group_definitions("M1")),8)
+        self.assertLessEqual(len(_group_definitions("M1")),9)  # v1.0 adds trend_compression
         self.assertEqual([group for group in _group_definitions("H4") if group.startswith("multi_timeframe")],["multi_timeframe_D1"])
         self.assertEqual([group for group in _group_definitions("D1") if group.startswith("multi_timeframe")],[])
 

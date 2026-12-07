@@ -78,7 +78,7 @@ run(`ui.serverReachable=true;ui.lastStateAt=Date.now();
 const svg = () => node('chart-container').querySelector('svg');
 assert(svg(),'actual renderer mounts a chart');
 assert(Object.isFrozen(indicator.theme),'shared export-safe theme is immutable');
-assert.equal(indicator.theme.background,'#101015');
+assert.equal(indicator.theme.background,'#0c0c0f');
 const first = svg();
 run('renderChart()'); assert(svg()===first,'unchanged render retains the interactive SVG');
 run('ui.data=JSON.parse(JSON.stringify(ui.data));ui.lastStateAt=Date.now();renderChart()');

@@ -4,13 +4,13 @@
   // Literal SVG colours keep exported charts self-contained and readable
   // offline. These semantic roles match the application CSS design tokens.
   const theme = Object.freeze({
-    background: '#101015', grid: '#2a2633', gridStrong: '#393241',
-    text: '#f2f0f6', axis: '#a39cac', muted: '#908798',
+    background: '#0c0c0f', grid: '#24231f', gridStrong: '#36332c',
+    text: '#f5f2ea', axis: '#a8a294', muted: '#8f897c',
     bullish: '#16dca1', bearish: '#e44686', amber: '#f5a623',
-    violet: '#b497f0', cyan: '#78c9de', blue: '#82a9e9',
+    violet: '#e6c27a', cyan: '#78c9de', blue: '#82a9e9',
     rose: '#d99bc7', peach: '#e9b98c', sage: '#9ec6b2',
-    pivotHigh: '#d9a0b4', pivotLow: '#83c6b3', current: '#d1c9df',
-    drawing: '#c3a8f1', focus: '#dfcbff',
+    pivotHigh: '#d9a0b4', pivotLow: '#83c6b3', current: '#e9e1cf',
+    drawing: '#ecd29b', focus: '#f6e3b4',
     font: 'Inter, Segoe UI, Arial, sans-serif'
   });
   global.AtlasChartTheme = theme;

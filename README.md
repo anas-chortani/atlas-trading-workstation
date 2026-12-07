@@ -1,4 +1,4 @@
-# Atlas — market analysis workstation
+# Atlas Premium — market analysis workstation
 
 **Markets:** Forex pairs, gold (XAU/USD) and Bitcoin (BTC/USD).
 
@@ -7,15 +7,47 @@ Double-click **start.cmd**, then open **http://127.0.0.1:8848/**. Reopening the 
 ## Start here
 
 1. **Settings → Connect data:** create a free Twelve Data Basic account, copy its API key, paste it into Atlas and choose up to four markets (Forex pairs, gold or Bitcoin). Atlas never buys a subscription or additional credits.
-2. **Find opportunities:** select a Forex pair or XAU/USD and a timeframe. Read Buy / Sell / Wait, entry zone, SL, TP and the estimated review window. EMA50/100 and MACD confirmation are enabled by default; Settings lets you change these filters.
+2. **Find opportunities:** select a Forex pair, XAU/USD or BTC/USD and a timeframe. Read Buy / Sell / Wait, entry zone, SL, TP and the estimated review window. EMA50/100 and MACD confirmation are enabled by default; Settings lets you change these filters.
 3. **Alerts → Enable desktop alerts:** allow notifications in your browser. Optional sound is in Settings. Keep Atlas and this browser page running for desktop delivery. The Alerts badge and saved inbox work without desktop permission, and retain opportunities received while the page was closed.
 4. **Plans & results → My trade journal:** every eligible opportunity appears automatically. Choose **I took this trade** or **I skipped it**. For a taken trade, choose Open / Win / Loss / Breakeven and enter your prices, size, fees, reported P&L, times and notes, then **Save my record**. You can edit it later. Track remains available for keeping original plan levels in view.
 
 Without a provider key, charts are labelled **Practice** or **History** and decisions remain **Wait**. Your existing provider setup is preserved. Generated test prices are never presented as live data.
 
+## Premium Edition — new in v1.0
+
+### Gold (XAU/USD) strategy set
+The gold rules are based on the evidence reviewed for this release:
+- Gold volatility clusters around the London open and the New York session. The Asian session and the daily rollover are its quietest, least liquid hours. See [21-year XAUUSD session study](https://evtradelabs.com/blog/xauusd-seasonality-day-month-session).
+- Time-series momentum and trend-following have the longest published record in gold. That record is weaker after 2009 and sensitive to costs. See [Moskowitz–Ooi–Pedersen / Hurst et al.](https://pure.manchester.ac.uk/ws/portalfiles/portal/39718724/The_Trend_is_Your_Friend_Time_Series_Momentum_Strategies_Across_Equity_and_Commodity_Markets.pdf) and the [gold market-timing tests](https://quantpedia.com/?p=836).
+- Intraday technical rules show some predictive power in gold. See [Batten et al., 2018](https://eprints.soton.ac.uk/411993/).
+- No source shows a guaranteed directional edge from sessions alone. Atlas therefore uses sessions as filters and timing, never as a signal by themselves.
+
+| Strategy | Rule |
+|---|---|
+| **Gold Asian-range session breakout** (new) | The 00:00–07:00 UTC range must span 1–8 ATR. The first completed candle between 07:00 and 17:00 UTC that closes beyond it triggers the setup, once per side per day. It also needs the EMA200 trend, a rising or falling EMA50, a body of at least 50%, a close in the outer 30% of the candle and non-extreme RSI. Target 2R. |
+| **Liquidity sweep + structure shift** | Now enabled for gold as well as BTC. It targets London stop runs beyond swing points. |
+| Breakout / trend pullback | Unchanged. |
+| Range-edge rejection | Allowed for gold **only in the quiet Asian session**. It never fades a London or New York expansion. |
+| **Session guards** | No gold entries during the 21:00–23:00 UTC rollover. A volatility-shock pause applies when ATR exceeds 2.5× its median. The current session (`asia`, `london_newyork`, `late_us`, `rollover`) is shown. |
+
+### Strategy Lab
+Every market now gets a **Strategy Lab** panel. It replays each strategy in that market's set on the loaded candles:
+- Entry is at the *next* candle's open, and only inside the entry zone.
+- The plan's modelled costs are deducted.
+- If a candle touches both SL and TP, it counts as a **loss**.
+- Trades close after 32 bars at most and never overlap.
+
+The panel shows trades, win rate, profit factor, expectancy in R, maximum drawdown in R and an equity curve. It also reports the **most recent 30% as a separate out-of-sample check**. Each strategy gets one of four verdicts: *Supported*, *Mixed*, *Not supported* or *Too few trades*. A verdict describes history only; it is not a forecast.
+
+### Machine learning
+The research lab adds a causal **trend & compression feature group**: ADX strength, the +DI/−DI spread and the Bollinger-bandwidth percentile over the prior 120 bars. These are the market states the BTC squeeze and gold breakout strategies depend on. The group goes through the same development-only coverage gating, nested chronological validation, sealed holdout and drift checks as the other groups. It is used only if it earns its place.
+
+### Design
+The interface is restyled in **obsidian and champagne gold**: a gold brand mark and *Premium* badge, a glass header, gold primary actions and asset chips (Forex / Gold / Bitcoin). Strategy cards mark each market's specialist strategies and highlight the strategy behind the current setup.
+
 ## Bitcoin (BTC/USD) — new in v0.9
 
-**BTCUSD** is now a supported market alongside every Forex pair and gold. Nothing about the Forex or gold analysis has changed.
+**BTCUSD** is now a supported market alongside every Forex pair and gold. Forex analysis is unchanged; gold gained its own set in v1.0 (above).
 
 - **Setup:** in **Settings → Connect data**, tick **BTCUSD** in the watchlist. The limit is now four markets. BTC/USD is one of Twelve Data's published free trial WebSocket symbols, so it can stream live like EUR/USD and XAU/USD when your account's trial allows it.
 - **Instrument model:** 1 "pip" = 1 USD per coin and 1 lot = 1 BTC. The indicative spread is $30. These are research units, not your broker's contract. Prices display with two decimals.

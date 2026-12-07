@@ -22,7 +22,7 @@ from trading_agent.core import Candle, atr, calculate_features, ema, validate_ca
 from trading_agent.timeframes import aggregate_candles, normalize_timeframe, timeframe_seconds
 
 
-VERSION="atlas-causal-feature-groups-v1"
+VERSION="atlas-causal-feature-groups-v2"
 MIN_CONTEXT_OBSERVATIONS=30
 MIN_CONTEXT_FRACTION=.5
 MAX_BARS=5000
@@ -50,6 +50,9 @@ def _group_definitions(timeframe):
         "atr_returns":("return_4_atr","return_16_atr","atr_returns_available"),
         "volatility_regime":("atr14_prior64_ratio","realized_vol20_prior64_ratio","volatility_regime_available"),
         "support_resistance":("distance_prior_support20_atr","distance_prior_resistance20_atr","support_resistance_available"),
+        # Premium v1.0: trend strength and volatility compression, the two states the
+        # crypto squeeze and gold session-breakout strategies depend on.
+        "trend_compression":("adx14_unit","di_spread_unit","bandwidth_rank_prior120","trend_compression_available"),
     }
     seconds=timeframe_seconds(timeframe)
     if seconds<86400:
@@ -95,6 +98,15 @@ def _extract_cached(candles,timeframe):
         recent_vol=statistics.pstdev(recent) if len(recent)==20 and all(_finite(value) for value in recent) else None
         reference_vol=statistics.pstdev(reference) if len(reference)==64 and all(_finite(value) for value in reference) else None
         values["volatility_regime"]=_masked([_ratio(scale,average_atr),_ratio(recent_vol,reference_vol)])
+        current=base_features[index]
+        adx,plus_di,minus_di,width=(current.get(name) for name in ("adx14","plus_di14","minus_di14","bollinger_bandwidth_pct"))
+        prior_widths=[row.get("bollinger_bandwidth_pct") for row in base_features[max(0,index-120):index]]
+        prior_widths=[value for value in prior_widths if _finite(value)]
+        rank=(sum(value<width for value in prior_widths)/len(prior_widths)
+              if _finite(width) and len(prior_widths)>=96 else None)
+        values["trend_compression"]=_masked([adx/100 if _finite(adx) else None,
+                                              (plus_di-minus_di)/100 if _finite(plus_di) and _finite(minus_di) else None,
+                                              rank])
         if "session" in definitions:
             try:
                 date=datetime.fromtimestamp(feature_at,timezone.utc)
