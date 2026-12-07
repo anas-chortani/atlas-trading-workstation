@@ -39,8 +39,7 @@ def main(argv=None):
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.writer(handle, lineterminator="
-")
+        writer = csv.writer(handle, lineterminator=chr(10))
         writer.writerow(["time_utc", "open", "high", "low", "close"])
         for c in completed:
             writer.writerow([time.strftime("%Y-%m-%d %H:%M", time.gmtime(c.timestamp)), c.open, c.high, c.low, c.close])

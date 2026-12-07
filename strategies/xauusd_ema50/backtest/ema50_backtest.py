@@ -232,8 +232,7 @@ def write_report(trades, summary, cfg, out_dir, sensitivity=None):
     out.mkdir(parents=True, exist_ok=True)
     (out / "summary.json").write_text(json.dumps({**summary, "sensitivity": sensitivity or []}, indent=2), encoding="utf-8")
     with (out / "trades.csv").open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.writer(handle, lineterminator="
-")
+        writer = csv.writer(handle, lineterminator=chr(10))
         writer.writerow(["#", "side", "signal_utc", "entry_utc", "entry", "stop", "target", "lots",
                          "exit_utc", "exit", "reason", "pnl_usd", "balance"])
         fmt = lambda ts: datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d %H:%M")
