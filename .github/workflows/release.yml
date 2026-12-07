@@ -1,0 +1,41 @@
+name: Release XAUUSD EMA50 package
+
+# Push a tag such as `xauusd-ema50-v1.0.0` to publish a GitHub Release with the
+# Pine script, the MQL5 source and compiled EA, the export script and the reports.
+on:
+  push:
+    tags: ["xauusd-ema50-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Gate - tests, audit and reproducible backtest must pass
+        run: |
+          python -m unittest discover -s strategies/xauusd_ema50/tests
+          python strategies/xauusd_ema50/tools/audit.py
+          python strategies/xauusd_ema50/backtest/ema50_backtest.py
+          git diff --exit-code -- strategies/xauusd_ema50/reports/python_backtest
+      - name: Build the delivery package
+        run: python strategies/xauusd_ema50/tools/package.py --out dist
+      - name: Publish the GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.zip dist/SHA256SUMS.txt \
+            --title "XAUUSD EMA50 pullback $GITHUB_REF_NAME" \
+            --notes-file strategies/xauusd_ema50/reports/python_backtest/REPORT.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xauusd-ema50-package
+          path: dist

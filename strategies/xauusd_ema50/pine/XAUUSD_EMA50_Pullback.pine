@@ -1,0 +1,80 @@
+//@version=6
+// XAUUSD M15 - EMA 50 pullback (one strategy only)
+// BUY : previous close above EMA50, candle pulls back to touch EMA50 and CLOSES above it
+// SELL: previous close below EMA50, candle pulls back to touch EMA50 and CLOSES below it
+// Entry on the next candle open. SL 5 USD, TP 10 USD from the fill. Risk 0.5% per trade.
+// Max 2 trades per day, one position at a time. No grid, no martingale, no averaging.
+// Spread is modelled as a commission of 0.15 USD per ounce per side (= 0.30 USD round turn).
+strategy("XAUUSD EMA50 Pullback", shorttitle = "EMA50 PB", overlay = true,
+     initial_capital = 10000, currency = currency.USD, pyramiding = 0,
+     default_qty_type = strategy.fixed, default_qty_value = 1,
+     commission_type = strategy.commission.cash_per_contract, commission_value = 0.15,
+     slippage = 0, process_orders_on_close = false, calc_on_every_tick = false,
+     margin_long = 0, margin_short = 0, max_labels_count = 500, max_lines_count = 500)
+
+// ---------- Inputs ----------
+emaLen         = input.int(50, "EMA length", minval = 2)
+slUsd          = input.float(5.0, "Stop loss (USD)", minval = 0.1, step = 0.1)
+tpUsd          = input.float(10.0, "Take profit (USD)", minval = 0.1, step = 0.1)
+riskPct        = input.float(0.5, "Risk per trade (%)", minval = 0.01, maxval = 10, step = 0.05)
+maxTradesPerDay = input.int(2, "Max trades per day", minval = 1)
+ozPerLot       = input.float(100, "Ounces per lot (for the lot label)", minval = 1)
+lastBars       = input.int(1000, "Backtest only the last N candles (0 = all)", minval = 0)
+showLines      = input.bool(true, "Draw SL / TP lines")
+
+// ---------- Signals (closed candles only) ----------
+ema50 = ta.ema(close, emaLen)
+plot(ema50, "EMA 50", color = color.new(#e6c27a, 0), linewidth = 2)
+
+buySignal  = close[1] > ema50[1] and low  <= ema50 and close > ema50
+sellSignal = close[1] < ema50[1] and high >= ema50 and close < ema50
+
+inWindow = lastBars == 0 or last_bar_index - bar_index < lastBars
+
+var int tradesToday = 0
+if timeframe.change("D")
+    tradesToday := 0
+
+flat     = strategy.position_size == 0
+canTrade = inWindow and flat and tradesToday < maxTradesPerDay and barstate.isconfirmed
+
+// Quantity in ounces so that a 5 USD stop risks riskPct of equity.
+qty = math.max(0.01 * ozPerLot, math.floor(strategy.equity * riskPct / 100 / slUsd / (0.01 * ozPerLot)) * 0.01 * ozPerLot)
+lots = qty / ozPerLot
+
+slTicks = math.round(slUsd / syminfo.mintick)
+tpTicks = math.round(tpUsd / syminfo.mintick)
+
+if canTrade and buySignal
+    strategy.entry("BUY", strategy.long, qty = qty)
+    strategy.exit("BUY exit", "BUY", loss = slTicks, profit = tpTicks)
+    tradesToday += 1
+    label.new(bar_index, low, "BUY\nSL " + str.tostring(close - slUsd, format.mintick) + "\nTP " + str.tostring(close + tpUsd, format.mintick) + "\n" + str.tostring(lots, "#.##") + " lot",
+         style = label.style_label_up, color = color.new(#16a34a, 0), textcolor = color.white, size = size.small)
+    alert("XAUUSD BUY (EMA50 pullback) entry ~" + str.tostring(close, format.mintick) + " SL " + str.tostring(close - slUsd, format.mintick) + " TP " + str.tostring(close + tpUsd, format.mintick), alert.freq_once_per_bar_close)
+
+if canTrade and sellSignal
+    strategy.entry("SELL", strategy.short, qty = qty)
+    strategy.exit("SELL exit", "SELL", loss = slTicks, profit = tpTicks)
+    tradesToday += 1
+    label.new(bar_index, high, "SELL\nSL " + str.tostring(close + slUsd, format.mintick) + "\nTP " + str.tostring(close - tpUsd, format.mintick) + "\n" + str.tostring(lots, "#.##") + " lot",
+         style = label.style_label_down, color = color.new(#dc2626, 0), textcolor = color.white, size = size.small)
+    alert("XAUUSD SELL (EMA50 pullback) entry ~" + str.tostring(close, format.mintick) + " SL " + str.tostring(close + slUsd, format.mintick) + " TP " + str.tostring(close - tpUsd, format.mintick), alert.freq_once_per_bar_close)
+
+// ---------- SL / TP lines from the actual fill ----------
+var line slLine = na
+var line tpLine = na
+opened = strategy.position_size != 0 and strategy.position_size[1] == 0
+if showLines and opened
+    fillPx = strategy.position_avg_price
+    isBuy = strategy.position_size > 0
+    slLine := line.new(bar_index, isBuy ? fillPx - slUsd : fillPx + slUsd, bar_index + 8, isBuy ? fillPx - slUsd : fillPx + slUsd, color = #dc2626, width = 2)
+    tpLine := line.new(bar_index, isBuy ? fillPx + tpUsd : fillPx - tpUsd, bar_index + 8, isBuy ? fillPx + tpUsd : fillPx - tpUsd, color = #16a34a, width = 2)
+if showLines and strategy.position_size != 0 and not opened
+    line.set_x2(slLine, bar_index + 1)
+    line.set_x2(tpLine, bar_index + 1)
+
+// Indicator-style alert conditions are not available in strategies; use
+// "Any alert() function call" when creating the TradingView alert.
+plotshape(inWindow and buySignal,  "Buy signal",  shape.triangleup,   location.belowbar, color.new(#16a34a, 40), size = size.tiny)
+plotshape(inWindow and sellSignal, "Sell signal", shape.triangledown, location.abovebar, color.new(#dc2626, 40), size = size.tiny)

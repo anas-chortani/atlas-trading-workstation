@@ -1,0 +1,82 @@
+{
+  "symbol": "XAUUSD",
+  "timeframe": "M15",
+  "candles": 1000,
+  "from": "2026-11-20 03:15",
+  "to": "2026-12-07 14:00",
+  "total_trades": 20,
+  "wins": 7,
+  "losses": 13,
+  "win_rate_pct": 35.0,
+  "profit_factor": 1.04,
+  "net_profit": 24.0,
+  "net_profit_pct": 0.24,
+  "final_balance": 10024.0,
+  "max_drawdown": 144.1,
+  "max_drawdown_pct": 1.44,
+  "expectancy_per_trade": 1.2,
+  "average_win": 90.0,
+  "average_loss": -46.62,
+  "largest_win": 90.0,
+  "largest_loss": -50.5,
+  "max_consecutive_losses": 3,
+  "buy_trades": 8,
+  "sell_trades": 12,
+  "exits": {
+    "TP": 7,
+    "SL": 13,
+    "END": 0
+  },
+  "settings": {
+    "ema_period": 50,
+    "sl_usd": 5.0,
+    "tp_usd": 10.0,
+    "risk_percent": 0.5,
+    "max_trades_per_day": 2,
+    "initial_balance": 10000.0,
+    "contract_size": 100.0,
+    "lot_step": 0.01,
+    "min_lot": 0.01,
+    "max_lot": 50.0,
+    "spread_usd": 0.3,
+    "stop_slippage_usd": 0.05,
+    "commission_per_lot_side": 0.0,
+    "use_bar_spread": true,
+    "warmup_bars": 100
+  },
+  "data_source": "MetaQuotes-Demo MT5 server (bid OHLC + per-bar spread)",
+  "sensitivity": [
+    {
+      "spread_usd": 0.0,
+      "total_trades": 20,
+      "win_rate_pct": 35.0,
+      "profit_factor": 1.04,
+      "net_profit": 24.0,
+      "max_drawdown_pct": 1.44
+    },
+    {
+      "spread_usd": 0.2,
+      "total_trades": 20,
+      "win_rate_pct": 35.0,
+      "profit_factor": 1.04,
+      "net_profit": 24.0,
+      "max_drawdown_pct": 1.44
+    },
+    {
+      "spread_usd": 0.3,
+      "total_trades": 20,
+      "win_rate_pct": 35.0,
+      "profit_factor": 1.04,
+      "net_profit": 24.0,
+      "max_drawdown_pct": 1.44
+    },
+    {
+      "spread_usd": 0.5,
+      "total_trades": 20,
+      "win_rate_pct": 35.0,
+      "profit_factor": 1.04,
+      "net_profit": 24.0,
+      "max_drawdown_pct": 1.44
+    }
+  ]
+}

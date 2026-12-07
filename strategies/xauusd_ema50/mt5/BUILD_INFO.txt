@@ -1,0 +1,4 @@
+source_sha256=f1389464bac6c48ff2cd9f10b4e687e57c1d11af4487b33281edf9e1e1192baa
+compile_result=0 errors, 0 warnings
+metaeditor_version=5.0.0.6380
+built_utc=2026-12-07 12:11

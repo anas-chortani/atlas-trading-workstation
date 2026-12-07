@@ -1,0 +1,6 @@
+* text=auto
+*.ex5 binary
+*.htm binary
+*.png binary
+*.pdf binary
+*.sqlite3 binary

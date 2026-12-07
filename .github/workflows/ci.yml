@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  atlas-tests:
+    name: Atlas app tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run the full Atlas test suite (stdlib only, no installs needed)
+        run: python -m unittest discover -s tests
+        env:
+          PYTHONPATH: src
+
+  strategy-tests:
+    name: XAUUSD EMA50 strategy tests and reproducible backtest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unit tests (rules, execution model, source hygiene)
+        run: python -m unittest discover -s strategies/xauusd_ema50/tests -v
+      - name: Re-run the backtest on the committed real MT5 data
+        run: python strategies/xauusd_ema50/backtest/ema50_backtest.py
+      - name: The committed report must match a fresh run exactly
+        run: git diff --exit-code -- strategies/xauusd_ema50/reports/python_backtest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xauusd-ema50-backtest-report
+          path: strategies/xauusd_ema50/reports/python_backtest
+
+  source-audit:
+    name: Deliverable audit (no DLL, compiled EA matches source)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Audit MQL5 and Pine sources
+        run: python strategies/xauusd_ema50/tools/audit.py
