@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "forex-research-assistant"
+version = "0.9.0"
+description = "Local multi-market (Forex, gold, Bitcoin) chart workstation, stock momentum screener and validated ML research"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+forex-assistant = "trading_agent.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+trading_agent = ["web/*.html", "web/*.css", "web/*.js"]

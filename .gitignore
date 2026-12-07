@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+
+# Secrets — never commit
+.env
+data/provider-key.bin
+data/provider-key-*.tmp
+
+# Local runtime data (workspace DB, logs, pid)
+data/*
+!data/.gitkeep
+
+# Scratch / logs
+tmp/
+*.log

@@ -1,0 +1,122 @@
+/* Personal records share the workstation palette; outcomes remain user-reported. */
+.personal-journal-section {
+  margin-top:var(--space-6); padding:var(--space-6); min-width:0;
+  border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--surface);
+}
+.personal-journal-summary {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1px;
+  margin:var(--space-5) 0 var(--space-4); overflow:hidden;
+  border:1px solid var(--line); border-radius:var(--radius); background:var(--line);
+}
+.personal-journal-stat {min-width:0; padding:14px 16px; background:var(--bg-secondary)}
+.personal-journal-stat span {display:block; font-size:11px; line-height:1.6; color:var(--muted)}
+.personal-journal-stat strong {
+  display:block; margin-top:4px; font-size:24px; font-weight:550; line-height:1.3;
+  letter-spacing:-.6px; font-variant-numeric:tabular-nums; color:var(--text);
+}
+.personal-journal-help {max-width:820px; margin:0 0 var(--space-5); color:var(--muted); font-size:12px; line-height:1.75}
+.personal-journal-list {display:grid; gap:var(--space-3); min-width:0}
+.personal-journal-card {
+  min-width:0; padding:var(--space-5); border:1px solid var(--line); border-radius:var(--radius);
+  background:var(--bg-secondary); overflow-wrap:anywhere; transition:border-color 160ms ease;
+}
+.personal-journal-card:hover {border-color:var(--line-strong)}
+.personal-journal-card-heading {display:flex; align-items:flex-start; justify-content:space-between; gap:var(--space-4)}
+.personal-journal-card-heading>div {min-width:0}
+.personal-journal-card-heading h3 {margin:0; color:var(--text); font-size:15px; font-weight:600; letter-spacing:-.15px}
+.personal-journal-card-heading p {margin-top:5px; color:var(--muted); font-size:11px; line-height:1.7; font-variant-numeric:tabular-nums}
+.personal-journal-card-heading .status-pill {flex-shrink:0}
+.personal-journal-levels {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-4);
+  margin:var(--space-4) 0; padding:var(--space-3) 0;
+  border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+}
+.personal-journal-levels>div {min-width:0}
+.personal-journal-levels span {display:block; margin-bottom:4px; color:var(--muted); font-size:11px}
+.personal-journal-levels strong {color:var(--text); font-size:14px; font-weight:550; font-variant-numeric:tabular-nums}
+.personal-journal-record p {margin:6px 0; color:var(--muted); font-size:12px; line-height:1.75; white-space:pre-wrap; font-variant-numeric:tabular-nums}
+.personal-journal-record .personal-journal-pnl {color:var(--text); font-weight:550}
+.personal-journal-record .personal-journal-note {margin-top:12px; padding-left:12px; border-left:2px solid var(--line-strong); color:var(--text)}
+.personal-journal-observation {margin:var(--space-3) 0; color:var(--faint); font-size:11px; line-height:1.75}
+.personal-journal-actions {display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-3) var(--space-5); margin-top:var(--space-4)}
+.personal-journal-actions .button {min-height:38px; padding:8px 13px; font-size:12px}
+.personal-journal-actions .text-button {min-height:36px; font-size:12px}
+.personal-journal-page {
+  display:flex; align-items:center; justify-content:center; gap:var(--space-5); padding-top:var(--space-5);
+  color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums;
+}
+.personal-journal-page .button {min-height:36px; padding:8px 13px; font-size:12px}
+.personal-journal-page button:disabled {opacity:.4; cursor:not-allowed}
+.personal-journal-empty {padding:36px 20px; border:1px dashed var(--line-strong); border-radius:var(--radius); color:var(--muted); text-align:center; font-size:13px; line-height:1.8}
+
+/* Native dialog retains its focus trap, close behavior and persistent form DOM. */
+.personal-trade-dialog {
+  width:min(760px,calc(100vw - 32px)); max-height:calc(100dvh - 40px); padding:0; overflow:auto;
+  color-scheme:dark; border:1px solid var(--line-strong); border-radius:var(--radius-lg);
+  background:var(--surface); color:var(--text); box-shadow:0 24px 80px rgba(0,0,0,.6);
+  scrollbar-color:var(--line-strong) transparent; scrollbar-width:thin;
+}
+.personal-trade-dialog::backdrop {background:rgba(5,5,9,.78)}
+.personal-trade-form {padding:var(--space-6)}
+.personal-trade-dialog-heading {display:flex; align-items:center; justify-content:space-between; gap:var(--space-4)}
+.personal-trade-dialog-heading h2 {margin:0; color:var(--text); font-size:20px; font-weight:600; line-height:1.4; letter-spacing:-.4px; overflow-wrap:anywhere}
+.personal-trade-dialog-heading button {min-height:38px; padding:8px; font-size:12px}
+.personal-trade-suggestion {
+  margin:var(--space-5) 0 var(--space-3); padding:var(--space-3) var(--space-4);
+  border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--accent-soft);
+  color:var(--muted); font-size:12px; line-height:1.8; font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+}
+.personal-journal-field {display:flex; flex-direction:column; min-width:0; gap:var(--space-2); margin:var(--space-4) 0; color:var(--text); font-size:12px}
+.personal-journal-field>span {font-weight:500}
+.personal-journal-field input,.personal-journal-field select,.personal-journal-field textarea {
+  display:block; width:100%; min-width:0; min-height:42px; box-sizing:border-box; padding:10px 12px;
+  border:1px solid var(--line-strong); border-radius:var(--radius-sm); background:var(--input); color:var(--text);
+  font:inherit; line-height:1.6; transition:border-color 160ms ease;
+}
+.personal-journal-field input[type="number"],.personal-journal-field input[type="datetime-local"] {font-variant-numeric:tabular-nums}
+.personal-journal-field textarea {resize:vertical; min-height:80px}
+.personal-journal-field input:hover,.personal-journal-field select:hover,.personal-journal-field textarea:hover {border-color:var(--accent)}
+.personal-journal-field input:focus-visible,.personal-journal-field select:focus-visible,.personal-journal-field textarea:focus-visible {
+  outline:2px solid var(--focus); outline-offset:3px; border-color:var(--accent);
+}
+.personal-journal-field input::placeholder,.personal-journal-field textarea::placeholder {color:var(--faint); opacity:1}
+.personal-journal-field small {color:var(--muted); font-size:11px; line-height:1.7; font-weight:400}
+.personal-trade-fields {min-width:0; margin:var(--space-5) 0 0; padding:0; border:0}
+.personal-trade-fields[hidden] {display:none}
+.personal-trade-fields legend {width:100%; padding:0 0 var(--space-3); border-bottom:1px solid var(--line); color:var(--text); font-size:14px; font-weight:600}
+.personal-trade-grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 var(--space-5)}
+.personal-trade-grid .personal-journal-field {margin:10px 0}
+.personal-trade-error {margin-top:var(--space-4); padding:var(--space-3) var(--space-4); border:1px solid var(--red); border-radius:var(--radius-sm); background:var(--red-light); color:var(--danger-text,#f19abc); font-size:12px; line-height:1.8}
+.personal-trade-error[hidden] {display:none}
+.personal-trade-dialog-footer {display:flex; align-items:center; justify-content:space-between; gap:var(--space-4); margin-top:var(--space-5); padding-top:var(--space-5); border-top:1px solid var(--line)}
+.personal-trade-dialog-footer>span {max-width:320px; color:var(--muted); font-size:11px; line-height:1.7}
+.personal-trade-dialog-footer button {flex-shrink:0}
+@media(max-width:760px) {
+  .personal-journal-section {padding:var(--space-5)}
+  .personal-journal-card {padding:var(--space-4)}
+  .personal-journal-card-heading {flex-wrap:wrap; gap:var(--space-2)}
+  .personal-journal-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .personal-journal-stat strong {font-size:22px}
+  .personal-trade-form {padding:var(--space-5)}
+  .personal-trade-dialog-heading h2 {font-size:18px}
+  .personal-journal-actions .button,.personal-journal-actions .text-button,.personal-journal-page .button {min-height:44px}
+}
+@media(max-width:600px) {
+  .personal-trade-grid {grid-template-columns:minmax(0,1fr)}
+  .personal-journal-field input,.personal-journal-field select,.personal-journal-field textarea {min-height:44px; font-size:16px}
+}
+@media(max-width:420px) {
+  .personal-journal-section {padding:var(--space-4)}
+  .personal-journal-levels {gap:var(--space-2)}
+  .personal-journal-levels strong {font-size:12px}
+  .personal-journal-page {gap:var(--space-2); font-size:11px}
+  .personal-journal-page .button {padding:8px 10px}
+  .personal-trade-form {padding:var(--space-4)}
+  .personal-trade-dialog {width:calc(100vw - 20px); max-height:calc(100dvh - 24px)}
+  .personal-trade-dialog-footer {align-items:flex-start; flex-direction:column}
+  .personal-trade-dialog-footer button {align-self:stretch}
+  .personal-journal-card-heading .status-pill {max-width:100%; white-space:normal; text-align:left}
+}
+@media(prefers-reduced-motion:reduce) {
+  .personal-journal-card,.personal-journal-field input,.personal-journal-field select,.personal-journal-field textarea {transition:none}
+}
