@@ -1,0 +1,142 @@
+{
+  "from": "2025-12-04 17:30",
+  "split": "2026-08-06 12:00",
+  "to": "2026-12-07 13:45",
+  "candles": 23000,
+  "t_required": 2.5,
+  "ideas": [
+    {
+      "idea": "ema50_pullback",
+      "description": "Client strategy: EMA50 pullback, SL 5 / TP 10 (baseline)",
+      "development": {
+        "trades": 324,
+        "win_rate_pct": 29.3,
+        "mean_r": -0.1322,
+        "total_r": -42.84,
+        "t_stat": -1.73
+      },
+      "holdout": {
+        "trades": 163,
+        "win_rate_pct": 33.1,
+        "mean_r": -0.0128,
+        "total_r": -2.09,
+        "t_stat": -0.12
+      },
+      "verdict": "FAIL"
+    },
+    {
+      "idea": "ema50_london",
+      "description": "Same rule, signals only in London hours (server 10:00-18:59)",
+      "development": {
+        "trades": 255,
+        "win_rate_pct": 29.8,
+        "mean_r": -0.1129,
+        "total_r": -28.79,
+        "t_stat": -1.31
+      },
+      "holdout": {
+        "trades": 118,
+        "win_rate_pct": 35.6,
+        "mean_r": 0.0614,
+        "total_r": 7.24,
+        "t_stat": 0.46
+      },
+      "verdict": "FAIL"
+    },
+    {
+      "idea": "macd_cross_trend",
+      "description": "MACD(12,26,9) cross with EMA200 trend filter, SL 5 / TP 10",
+      "development": {
+        "trades": 326,
+        "win_rate_pct": 28.5,
+        "mean_r": -0.1513,
+        "total_r": -49.33,
+        "t_stat": -2.01
+      },
+      "holdout": {
+        "trades": 164,
+        "win_rate_pct": 32.9,
+        "mean_r": -0.0189,
+        "total_r": -3.1,
+        "t_stat": -0.17
+      },
+      "verdict": "FAIL"
+    },
+    {
+      "idea": "macd_cross_tight",
+      "description": "MACD cross, scalper geometry SL 1.50 / TP 1.00",
+      "development": {
+        "trades": 342,
+        "win_rate_pct": 19.3,
+        "mean_r": -0.7053,
+        "total_r": -241.2,
+        "t_stat": -19.41
+      },
+      "holdout": {
+        "trades": 174,
+        "win_rate_pct": 21.8,
+        "mean_r": -0.6621,
+        "total_r": -115.2,
+        "t_stat": -12.4
+      },
+      "verdict": "FAIL"
+    },
+    {
+      "idea": "ema_9_21_cross",
+      "description": "EMA9 / EMA21 crossover, SL 5 / TP 10",
+      "development": {
+        "trades": 324,
+        "win_rate_pct": 30.6,
+        "mean_r": -0.1082,
+        "total_r": -35.06,
+        "t_stat": -1.36
+      },
+      "holdout": {
+        "trades": 162,
+        "win_rate_pct": 32.1,
+        "mean_r": -0.0438,
+        "total_r": -7.1,
+        "t_stat": -0.4
+      },
+      "verdict": "FAIL"
+    },
+    {
+      "idea": "bollinger_reversion",
+      "description": "Bollinger(20,2) re-entry, SL 5 / TP 5",
+      "development": {
+        "trades": 342,
+        "win_rate_pct": 40.4,
+        "mean_r": -0.1989,
+        "total_r": -68.04,
+        "t_stat": -3.73
+      },
+      "holdout": {
+        "trades": 174,
+        "win_rate_pct": 44.3,
+        "mean_r": -0.1205,
+        "total_r": -20.97,
+        "t_stat": -1.59
+      },
+      "verdict": "FAIL"
+    },
+    {
+      "idea": "donchian_breakout",
+      "description": "20-candle close breakout, SL 5 / TP 10",
+      "development": {
+        "trades": 342,
+        "win_rate_pct": 36.0,
+        "mean_r": 0.0725,
+        "total_r": 24.79,
+        "t_stat": 0.93
+      },
+      "holdout": {
+        "trades": 174,
+        "win_rate_pct": 29.3,
+        "mean_r": -0.1278,
+        "total_r": -22.23,
+        "t_stat": -1.23
+      },
+      "verdict": "FAIL"
+    }
+  ]
+}

@@ -145,6 +145,76 @@ class SourceHygieneTests(unittest.TestCase):
             self.assertIn(token, pine)
         self.assertNotIn("lookahead_on", pine)
 
+    def test_ea_v110_funnel_and_risk_locks(self):
+        source = (HERE / "mt5" / "XAUUSD_EMA50_Pullback.mq5").read_text(encoding="utf-8")
+        for token in ("InpDailyLossPercent", "InpMaxDrawdownPercent", "InpResetDrawdownLock", "InpDailySummary",
+                      "F_RISK_LOCK", "RiskLockReason()", "RollDay()", "SendNotification", "GlobalVariableSet"):
+            self.assertIn(token, source)
+        # every skip path is counted, and the lock is checked before an order can be sent
+        on_tick = source[source.index("void OnTick()"):]
+        self.assertLess(on_tick.index("RiskLockReason()"), on_tick.index("trade.Buy("))
+        for reason in ("F_OFF", "F_POSITION", "F_DAILY_LIMIT", "F_SPREAD", "F_LOT", "F_ALGO", "F_RISK_LOCK",
+                       "F_ORDER_FAILED", "F_TRADED"):
+            self.assertIn("Count(" + reason, on_tick)
+
+    def test_helper_scripts_are_read_only(self):
+        for name in ("ExportBars.mq5", "SpreadProfile.mq5"):
+            text = (HERE / "mt5" / name).read_text(encoding="utf-8")
+            self.assertNotRegex(text, r"OrderSend|CTrade|trade\.|#import")
+        self.assertIn("CopyTicksRange", (HERE / "mt5" / "SpreadProfile.mq5").read_text(encoding="utf-8"))
+
+
+class EngineExtensionTests(unittest.TestCase):
+    def test_custom_signal_with_its_own_geometry(self):
+        rows = flat_then([(2000, 2001, 1999, 2000)] * 3 + [(2000, 2000.4, 1999.9, 2000.2), (2000.2, 2000.3, 1997, 1998)])
+        bars = bars_from(rows)
+        cfg = bt.Config(spread_usd=0.0, stop_slippage_usd=0.0)
+        fire = len(bars) - 4
+        trades, _ = bt.run(bars, cfg, signal=lambda i: ("BUY", 1.5, 1.0) if i == fire else None)
+        self.assertEqual(len(trades), 1)
+        t = trades[0]
+        self.assertEqual((t.entry, t.stop, t.target), (2000.0, 1998.5, 2001.0))
+        self.assertEqual(t.lots, bt.position_size(cfg.initial_balance, cfg, 1.5))
+
+    def test_spread_floor_raises_costs_only_where_given(self):
+        bars = bt.load_csv(HERE / "backtest" / "data" / "XAUUSD_M15_last1000_mt5.csv")
+        _, base = bt.run(bars)
+        _, same = bt.run(bars, spread_floor={})
+        _, worse = bt.run(bars, spread_floor={h: 1.0 for h in range(24)})
+        self.assertEqual(base["net_profit"], same["net_profit"])
+        self.assertLess(worse["net_profit"], base["net_profit"])
+
+
+class StrategyIdeasTests(unittest.TestCase):
+    def test_every_idea_runs_with_dev_and_holdout(self):
+        import strategy_ideas
+        bars = bt.load_csv(HERE / "backtest" / "data" / "XAUUSD_M15_last1000_mt5.csv")
+        result = strategy_ideas.evaluate(bars)
+        self.assertEqual([r["idea"] for r in result["ideas"]], list(strategy_ideas.IDEAS))
+        self.assertLess(result["from"], result["split"])
+        self.assertLess(result["split"], result["to"])
+        for r in result["ideas"]:
+            self.assertIn(r["verdict"], ("PASS", "FAIL"))
+
+    def test_signals_only_use_closed_candles(self):
+        """Changing the future must not change a past signal (no look-ahead)."""
+        import strategy_ideas
+        bars = bt.load_csv(HERE / "backtest" / "data" / "XAUUSD_M15_last1000_mt5.csv")
+        cut = 700
+        future = bars[:cut] + [bt.Bar(b.time, b.open * 1.1, b.high * 1.1, b.low * 1.1, b.close * 1.1, b.spread)
+                               for b in bars[cut:]]
+        for name, (factory, _) in strategy_ideas.IDEAS.items():
+            a, b = factory(bars), factory(future)
+            self.assertEqual([a(i) for i in range(1, cut)], [b(i) for i in range(1, cut)], name)
+
+    def test_committed_study_requires_strict_evidence(self):
+        import json
+        summary = json.loads((HERE / "reports" / "strategy_ideas" / "summary.json").read_text(encoding="utf-8"))
+        self.assertGreaterEqual(summary["candles"], 20000)
+        for r in summary["ideas"]:
+            passed = (r["development"]["t_stat"] or 0) >= summary["t_required"] and (r["holdout"]["mean_r"] or 0) > 0
+            self.assertEqual(r["verdict"], "PASS" if passed else "FAIL", r["idea"])
+
 
 if __name__ == "__main__":
     unittest.main()

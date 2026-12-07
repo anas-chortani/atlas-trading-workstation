@@ -46,14 +46,17 @@ jobs:
         run: python strategies/xauusd_ema50/backtest/ema50_backtest.py
       - name: Re-run the ML meta-labelling study on the committed year of MT5 data
         run: python strategies/xauusd_ema50/backtest/meta_label.py
+      - name: Re-run the out-of-sample strategy ideas study
+        run: python strategies/xauusd_ema50/backtest/strategy_ideas.py
       - name: The committed reports must match fresh runs exactly
-        run: git diff --exit-code -- strategies/xauusd_ema50/reports/python_backtest strategies/xauusd_ema50/reports/meta_label
+        run: git diff --exit-code -- strategies/xauusd_ema50/reports/python_backtest strategies/xauusd_ema50/reports/meta_label strategies/xauusd_ema50/reports/strategy_ideas
       - uses: actions/upload-artifact@v4
         with:
           name: xauusd-ema50-backtest-report
           path: |
             strategies/xauusd_ema50/reports/python_backtest
             strategies/xauusd_ema50/reports/meta_label
+            strategies/xauusd_ema50/reports/strategy_ideas
 
   source-audit:
     name: Deliverable audit (no DLL, compiled EA matches source)

@@ -9,7 +9,8 @@ One strategy, built exactly to the specification. All source code is plain and r
 | Test | Data | Trades | Win rate | Profit factor | Net | Max drawdown |
 |---|---|---|---|---|---|---|
 | MT5 Strategy Tester, **last ~1000 M15 candles** | MetaQuotes-Demo, **100% real ticks** (4.3M ticks), 2026.11.20 – 12.08 | 20 | 25.0% | **0.66** | **−$233.24** (−2.3%) | $423.96 (4.22% equity) |
-| MT5 Strategy Tester, **full year 2026** | MetaQuotes-Demo, **99% real ticks** (139.6M ticks), 2026.01.01 – 12.08 | 452 | 30.1% | **0.88** | **−$1,681.13** (−16.8%) | $2,011.22 (19.73% equity) |
+| MT5 Strategy Tester, **full year 2026**, EA v1.00 (no risk locks) | MetaQuotes-Demo, **99% real ticks** (139.6M ticks), 2026.01.01 – 12.08 | 452 | 30.1% | **0.88** | **−$1,681.13** (−16.8%) | $2,011.22 (19.73% equity) |
+| MT5 Strategy Tester, **full year 2026**, EA v1.10 with the default 10% drawdown lock | Same data, 99% real ticks | 76 | 26.3% | 0.67 | **−$891.31** (−8.9%) | $1,057.76 (10.40%) |
 | Python backtest, **last 1000 M15 candles** | The same MT5 server's bars, exported with their real spread | 20 | 35.0% | 1.04 | +$24.00 (+0.24%) | $144.10 (1.44%) |
 
 All tests start with a $10,000 balance, risk 0.5% per trade, and use SL $5 / TP $10, a maximum of 2 trades per day and one position at a time.
@@ -20,7 +21,8 @@ All tests start with a $10,000 balance, risk 0.5% per trade, and use SL $5 / TP 
   - MT5 had history before the window and took two trades on 20 Nov, while Python was still warming up its EMA.
   - The EA skipped a Monday-reopen signal because the spread was above its $0.80 limit.
   - Real ticks include spread spikes that bar data cannot show.
-- **Full MT5 reports:** [reports/mt5/](reports/mt5/). Open `ema50_2026.htm` and `ema50_last1000.htm` in a browser. They include the settings, every deal and the charts.
+- **What the drawdown lock did:** in v1.10 the lock fired on 26 Feb 2026, when equity was 10.4% below its peak. It then blocked the remaining 1,558 signals and capped the year's loss at −$891 instead of −$1,681. It limits the damage; it does not create an edge. The daily summaries and the whole-test signal funnel are in [reports/mt5/ema50_2026_v110_funnel.txt](reports/mt5/ema50_2026_v110_funnel.txt).
+- **Full MT5 reports:** [reports/mt5/](reports/mt5/). Open `ema50_2026.htm`, `ema50_2026_v110.htm` and `ema50_last1000.htm` in a browser. They include the settings, every deal and the charts.
 - **Python report:** [reports/python_backtest/REPORT.md](reports/python_backtest/REPORT.md), with the trade list and the cost sensitivity.
 
 I did not optimise or curve-fit the rules to make the numbers look better. The specification fixes them.
@@ -69,7 +71,8 @@ I did not optimise or curve-fit the rules to make the numbers look better. The s
 | Strategy | timeframe, EMA period, SL USD, TP USD, maximum trades per day |
 | Position size | **Lot mode** (risk % or fixed lot), risk %, **fixed lot size**, maximum lot |
 | Execution | maximum spread, deviation, magic number |
-| Alerts | push, pop-up, sound |
+| Risk locks (v1.10) | **daily loss %** (default 2%), **maximum drawdown %** from peak equity (default 10%), reset the drawdown lock |
+| Alerts | push, pop-up, sound, **daily summary** |
 
 **Safety**
 - SL and TP are sent **with** the order, then re-anchored to the real fill price.
@@ -77,6 +80,14 @@ I did not optimise or curve-fit the rules to make the numbers look better. The s
 - Lot size is calculated with `OrderCalcProfit`, so it uses the broker's real contract size. This works on Exness, ADSS or any other broker without editing the code.
 - If the broker's minimum lot would risk more than 2× the target risk, the EA skips the trade.
 - The daily trade count is read from the account history, so a restart cannot reset it.
+- **Daily loss lock:** no new entries for the rest of the server day once equity is `InpDailyLossPercent` below the day's starting equity.
+- **Drawdown lock:** no new entries once equity is `InpMaxDrawdownPercent` below its highest value. This lock stays on, through restarts, until you set `InpResetDrawdownLock = true` once. When it fires, the EA sends a push notification. Set either input to 0 to disable that lock.
+- Open positions are never closed by a lock: they keep their broker-side SL and TP.
+
+**Signal funnel and daily summary (v1.10)**
+- The EA counts every signal and what happened to it: traded, EA off, position already open, daily limit, spread too wide, lot too risky, Algo Trading off, risk lock, or order refused.
+- The chart comment shows today's counts. Just after midnight (server time), the EA prints the previous day's funnel and pushes it to the phone, for example `signals=3, traded=2, skipped_daily_limit=1 | equity 9951.90`.
+- In the Strategy Tester, the Journal ends with the funnel for the whole test. This tells you *why* the EA traded less than the raw signal count.
 
 **Broker compatibility (Exness Standard, ADSS)**
 - The EA uses market orders with SL and TP in the same request. The order filling mode is detected automatically (`SetTypeFillingBySymbol`).
@@ -111,6 +122,15 @@ The EA sends an MT5 **push notification** (`SendNotification`) on every entry, f
 
 Rerun with `python strategies/xauusd_ema50/backtest/ema50_backtest.py`. Add `--spread`, `--commission` or `--balance` to change the cost and balance assumptions.
 
+**Broker spread profile (`mt5/SpreadProfile.mq5`)**
+- This read-only MT5 script reads every bid/ask tick from the last N days. It writes `MQL5/Files/XAUUSD_spread_profile.csv` with the tick count and the mean, median, 95th-percentile and maximum spread for each server hour.
+- Run it on the broker the client will really use: drag it onto any chart of an Exness or ADSS **demo** terminal.
+- The committed profile [data/spread_profiles/MetaQuotes-Demo_XAUUSD_30d.csv](backtest/data/spread_profiles/MetaQuotes-Demo_XAUUSD_30d.csv) comes from 8.2 million ticks over 30 days.
+  - The spread is about **$0.15** for most of the day and **$0.19–0.23** in the Asian session.
+  - At the **01:00 server-time rollover** it averages $0.51, has a 95th percentile of $1.07 and spiked to **$62**.
+- Add `--spread-profile <csv>` to `ema50_backtest.py` or `strategy_ideas.py` to use each hour's 95th percentile as a minimum spread.
+- On the year of data, this stress test moved the strategy from PF 0.86 to **0.79**, with drawdown rising from 22% to 30%. Most of the extra cost comes from trades taken around the rollover.
+
 ## 5. Machine learning: can an ML filter rescue the strategy?
 
 **`backtest/meta_label.py`** runs a *meta-labelling* study, a well-known way to add ML on top of a rules-based strategy:
@@ -141,7 +161,41 @@ The fold table in [reports/meta_label/REPORT.md](reports/meta_label/REPORT.md) s
 
 A study that stopped in June would have "discovered" a filter that then failed. For that reason the EA has **no ML filter**: adding one would only be curve-fitting. To repeat the study after more data arrives, run `python strategies/xauusd_ema50/backtest/meta_label.py --csv <new export>`. CI reruns it on every push and fails if the committed report changes.
 
-## 6. CI/CD (GitHub Actions)
+## 6. Other strategy ideas, tested out-of-sample: `backtest/strategy_ideas.py`
+
+Seven rule sets were run through the same execution model on the same year of real MT5 bars:
+- the client strategy
+- a London-hours-only version of it
+- MACD cross with an EMA200 trend filter
+- MACD cross with the $1.50 SL / $1.00 TP scalper geometry used by public GitHub gold bots
+- EMA9/21 crossover
+- Bollinger re-entry
+- 20-candle breakout
+
+**Rules of the test**
+- Every parameter is a textbook default, fixed before the run.
+- The year is split by time:
+  - the first two thirds are for **development**
+  - the last third, **6 Aug – 7 Dec 2026**, is the **holdout**, looked at once
+- An idea passes only if its development t-statistic is at least 2.5 **and** its holdout mean is above zero. The bar is strict because testing seven ideas at once makes a lucky winner likely.
+
+| Idea | Development mean R (t) | Holdout mean R | Verdict |
+|---|---|---|---|
+| EMA50 pullback (client) | −0.13 (−1.73) | −0.01 | FAIL |
+| EMA50 pullback, London hours | −0.11 (−1.31) | +0.06 | FAIL |
+| MACD cross + EMA200 | −0.15 (−2.01) | −0.02 | FAIL |
+| MACD cross, SL 1.50 / TP 1.00 | **−0.71 (−19.4)** | −0.66 | FAIL |
+| EMA9/21 cross | −0.11 (−1.36) | −0.04 | FAIL |
+| Bollinger re-entry | −0.20 (−3.73) | −0.12 | FAIL |
+| 20-candle breakout | +0.07 (+0.93) | −0.13 | FAIL |
+
+**What this shows**
+- **No idea passed.** These simple M15 rules lose about their trading costs: the spread decides the result.
+- The London filter's positive holdout is not significant: it is negative on the development data.
+- The tight-geometry MACD scalper is the worst by far. A $1 target against a $0.15–0.30 spread plus slippage cannot work.
+- The full table, with trade counts and win rates, is in [reports/strategy_ideas/REPORT.md](reports/strategy_ideas/REPORT.md). CI reruns the study on every push.
+
+## 7. CI/CD (GitHub Actions)
 
 | Workflow | Trigger | What it does |
 |---|---|---|
@@ -161,10 +215,10 @@ A study that stopped in June would have "discovered" a filter that then failed. 
 |---|---|
 | Pine Script with BUY/SELL labels, SL/TP lines and alerts | Done |
 | Backtest on real data, last 1000 candles: trades, win rate, PF, maximum drawdown | Done (MT5 real ticks and Python). **TradingView settings screenshot: you need to take it** |
-| MT5 EA with on/off button, lot size setting and automatic SL/TP | Done. Compiled with 0 errors and 0 warnings, run in the tester on MetaQuotes demo real ticks |
+| MT5 EA with on/off button, lot size setting and automatic SL/TP | Done. Compiled with 0 errors and 0 warnings, run in the tester on MetaQuotes demo real ticks. v1.10 adds daily-loss and drawdown locks, plus the signal funnel and daily summary |
 | Forward test on a demo account | **You need to run it** for 1–2 weeks |
 | Loud mobile alert with the screen off | Done (MT5 push and TradingView app). **Video on a real phone: you need to record it** |
 | Clean source: no DLL, no locked files, no hidden code | Done, and enforced by CI |
-| Net profitability after realistic costs | **Not met.** PF 0.88 over 2026 on real ticks. An ML meta-filter was tested and also failed out-of-sample |
+| Net profitability after realistic costs | **Not met.** PF 0.88 over 2026 on real ticks. An ML meta-filter and six alternative rule sets were tested and all failed out-of-sample |
 
 The client owns the full project-specific source code.

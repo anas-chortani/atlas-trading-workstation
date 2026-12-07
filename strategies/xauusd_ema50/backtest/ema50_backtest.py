@@ -83,6 +83,16 @@ def load_csv(path):
     return bars
 
 
+def load_spread_floor(path, column="p95_usd"):
+    """{server_hour: USD} from a SpreadProfile.mq5 / mt5_bridge spread-profile CSV."""
+    floor = {}
+    with open(path, newline="", encoding="utf-8-sig") as handle:
+        for row in csv.DictReader(handle):
+            if row.get(column) not in (None, ""):
+                floor[int(row["server_hour"])] = float(row[column])
+    return floor
+
+
 def ema(values, period):
     """Standard EMA seeded with the SMA of the first ``period`` values (TradingView/MT5 style)."""
     out = [math.nan] * len(values)
@@ -107,21 +117,32 @@ def signal_at(bars, line, i):
     return None
 
 
-def position_size(equity, cfg):
+def position_size(equity, cfg, sl_usd=None):
     risk_cash = equity * cfg.risk_percent / 100
-    per_lot = cfg.sl_usd * cfg.contract_size
+    per_lot = (sl_usd or cfg.sl_usd) * cfg.contract_size
     lots = math.floor(risk_cash / per_lot / cfg.lot_step + 1e-9) * cfg.lot_step
     return round(min(cfg.max_lot, max(cfg.min_lot, lots)), 2)
 
 
-def run(bars, cfg=None):
+def run(bars, cfg=None, signal=None, spread_floor=None):
+    """Replay ``bars``. ``signal(i)`` may replace the EMA50 rule: it returns None, "BUY"/"SELL",
+    or ("BUY"/"SELL", sl_usd, tp_usd). ``spread_floor`` maps server hour -> minimum spread (USD),
+    e.g. the p95 from SpreadProfile.mq5, to stress the per-bar spread."""
     cfg = cfg or Config()
     line = ema([b.close for b in bars], cfg.ema_period)
+    if signal is None:
+        signal = lambda i: signal_at(bars, line, i)
+
+    def spread_of(b):
+        value = b.spread if cfg.use_bar_spread and b.spread is not None else cfg.spread_usd
+        if spread_floor:
+            value = max(value, spread_floor.get(datetime.fromtimestamp(b.time, timezone.utc).hour, 0.0))
+        return value
     balance = cfg.initial_balance
     trades, open_trade, per_day = [], None, {}
     for i in range(len(bars)):
         bar = bars[i]
-        spread = bar.spread if cfg.use_bar_spread and bar.spread is not None else cfg.spread_usd
+        spread = spread_of(bar)
         if open_trade is not None:
             t = open_trade
             if t.side == "BUY":   # exits on BID = candle prices
@@ -144,25 +165,26 @@ def run(bars, cfg=None):
                 open_trade = None
         if open_trade is not None or i < cfg.warmup_bars or i + 1 >= len(bars):
             continue
-        side = signal_at(bars, line, i)
+        side = signal(i)
         if side is None:
             continue
+        sl_usd, tp_usd = cfg.sl_usd, cfg.tp_usd
+        if isinstance(side, tuple):
+            side, sl_usd, tp_usd = side
         nxt = bars[i + 1]
         day = datetime.fromtimestamp(nxt.time, timezone.utc).date().isoformat()
         if per_day.get(day, 0) >= cfg.max_trades_per_day:
             continue
         per_day[day] = per_day.get(day, 0) + 1
-        nxt_spread = nxt.spread if cfg.use_bar_spread and nxt.spread is not None else cfg.spread_usd
-        entry = nxt.open + nxt_spread if side == "BUY" else nxt.open
-        stop = entry - cfg.sl_usd if side == "BUY" else entry + cfg.sl_usd
-        target = entry + cfg.tp_usd if side == "BUY" else entry - cfg.tp_usd
+        entry = nxt.open + spread_of(nxt) if side == "BUY" else nxt.open
+        stop = entry - sl_usd if side == "BUY" else entry + sl_usd
+        target = entry + tp_usd if side == "BUY" else entry - tp_usd
         open_trade = Trade(side, bar.time, nxt.time, round(entry, 5), round(stop, 5), round(target, 5),
-                           position_size(balance, cfg))
+                           position_size(balance, cfg, sl_usd))
         # The entry candle itself can hit SL/TP: it is evaluated at the top of the next loop.
     if open_trade is not None:
         last = bars[-1]
-        exit_price = last.close if open_trade.side == "BUY" else last.close + (
-            last.spread if cfg.use_bar_spread and last.spread is not None else cfg.spread_usd)
+        exit_price = last.close if open_trade.side == "BUY" else last.close + spread_of(last)
         direction = 1 if open_trade.side == "BUY" else -1
         open_trade.exit_time, open_trade.exit, open_trade.reason = last.time, exit_price, "END"
         open_trade.pnl = round(direction * (exit_price - open_trade.entry) * cfg.contract_size * open_trade.lots
@@ -279,10 +301,14 @@ def main(argv=None):
     parser.add_argument("--balance", type=float, default=10_000.0)
     parser.add_argument("--spread", type=float, default=0.30)
     parser.add_argument("--commission", type=float, default=0.0, help="USD per lot per side")
+    parser.add_argument("--spread-profile", help="SpreadProfile.mq5 CSV: use its p95 per hour as a spread floor")
     args = parser.parse_args(argv)
+    floor = load_spread_floor(args.spread_profile) if args.spread_profile else None
     bars = load_csv(args.csv)
     cfg = Config(initial_balance=args.balance, spread_usd=args.spread, commission_per_lot_side=args.commission)
-    trades, summary = run(bars, cfg)
+    trades, summary = run(bars, cfg, spread_floor=floor)
+    if floor:
+        summary["spread_floor"] = f"p95 per server hour from {Path(args.spread_profile).name}"
     sensitivity = []
     for spread in (0.0, 0.20, 0.30, 0.50):
         _, s = run(bars, Config(initial_balance=args.balance, spread_usd=spread, use_bar_spread=False,

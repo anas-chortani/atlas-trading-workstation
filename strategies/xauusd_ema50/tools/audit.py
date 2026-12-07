@@ -33,6 +33,8 @@ def main():
             problems.append(f"{mq.name}: DLL import found")
         if re.search(r"martingale|\bgrid\b|averag|recover", text, re.I):
             problems.append(f"{mq.name}: recovery/grid wording or logic found")
+        if mq != EA and re.search(r"OrderSend|CTrade|PositionClose|\btrade\.", text):
+            problems.append(f"{mq.name}: helper scripts must be read-only (trading call found)")
     ea = EA.read_text(encoding="utf-8")
     calls = re.findall(r"trade\.(Buy|Sell)\(([^)]*)\)", ea)
     if not calls:

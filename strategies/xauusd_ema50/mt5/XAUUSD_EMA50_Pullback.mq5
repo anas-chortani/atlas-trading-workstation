@@ -6,9 +6,11 @@
 //|  SL 5 USD / TP 10 USD sent WITH the order (broker-side stops).   |
 //|  Risk 0.5% of equity or a fixed lot. Max 2 trades per day.       |
 //|  One position at a time. Plain MQL5: no DLL, no external files.  |
+//|  1.10: signal funnel statistics, daily summary, daily-loss lock  |
+//|        and peak-equity drawdown lock (persistent).               |
 //+------------------------------------------------------------------+
 #property copyright "Project-specific source - full ownership to the client"
-#property version   "1.00"
+#property version   "1.10"
 #property strict
 #property description "XAUUSD M15 EMA50 pullback with on/off button, risk or fixed lot, broker-side SL/TP and mobile push alerts."
 
@@ -35,11 +37,17 @@ input int             InpDeviationPoints = 30;        // Max slippage (points)
 input long            InpMagic          = 50150;      // Magic number
 input bool            InpStartEnabled   = true;       // Trading ON when first attached
 
+input group "Account protection"
+input double          InpDailyLossPercent    = 2.0;  // Stop new entries for the day after this equity loss % (0 = off)
+input double          InpMaxDrawdownPercent  = 10.0; // Lock new entries at this % below peak equity (0 = off)
+input bool            InpResetDrawdownLock   = false; // Set true once to clear the drawdown lock and peak
+
 input group "Alerts"
 input bool            InpPushAlerts     = true;       // Push to MT5 mobile app (works with screen off)
 input bool            InpPopupAlerts    = true;       // Terminal pop-up alert
 input bool            InpSoundAlerts    = true;       // Play a sound in the terminal
 input string          InpSoundFile      = "alert2.wav"; // Terminal sound file
+input bool            InpDailySummary   = true;       // Push a daily signal/trade summary
 
 CTrade   trade;
 int      emaHandle = INVALID_HANDLE;
@@ -47,6 +55,15 @@ datetime lastBarTime = 0;
 bool     tradingOn = true;
 string   btnName = "EMA50PB_TOGGLE";
 string   gvName;
+string   gvBase;
+
+// Signal funnel: every signal is counted once, under the reason it was or was not traded.
+enum FUNNEL { F_SIGNAL = 0, F_TRADED, F_OFF, F_POSITION, F_DAILY_LIMIT, F_SPREAD, F_LOT, F_ALGO, F_RISK_LOCK, F_ORDER_FAILED, F_COUNT };
+string   funnelNames[F_COUNT] = { "signals", "traded", "skipped_ea_off", "skipped_position_open", "skipped_daily_limit",
+                                  "skipped_spread", "skipped_min_lot_risk", "skipped_algo_disabled", "skipped_risk_lock", "order_failed" };
+long     dayCount[F_COUNT];
+long     totalCount[F_COUNT];
+int      currentDay = -1;
 
 //+------------------------------------------------------------------+
 int OnInit()
@@ -62,7 +79,15 @@ int OnInit()
    trade.SetDeviationInPoints(InpDeviationPoints);
    trade.SetTypeFillingBySymbol(_Symbol);
    trade.SetMarginMode();
-   gvName = StringFormat("EMA50PB.%I64d.%s.%I64d.on", AccountInfoInteger(ACCOUNT_LOGIN), _Symbol, InpMagic);
+   gvBase = StringFormat("EMA50PB.%I64d.%s.%I64d", AccountInfoInteger(ACCOUNT_LOGIN), _Symbol, InpMagic);
+   gvName = gvBase + ".on";
+   if(InpResetDrawdownLock)
+   {
+      GlobalVariableSet(gvBase + ".ddlock", 0.0);
+      GlobalVariableSet(gvBase + ".peak", AccountInfoDouble(ACCOUNT_EQUITY));
+      Print("Drawdown lock and peak equity reset by input. Set InpResetDrawdownLock back to false.");
+   }
+   LoadFunnel();
    tradingOn = GlobalVariableCheck(gvName) ? GlobalVariableGet(gvName) > 0.5 : InpStartEnabled;
    GlobalVariableSet(gvName, tradingOn ? 1.0 : 0.0);
    DrawButton();
@@ -72,6 +97,9 @@ int OnInit()
 
 void OnDeinit(const int reason)
 {
+   SaveFunnel();
+   if(MQLInfoInteger(MQL_TESTER))
+      Print("Signal funnel for the whole test: ", FunnelText(totalCount));
    if(emaHandle != INVALID_HANDLE)
       IndicatorRelease(emaHandle);
    ObjectDelete(0, btnName);
@@ -96,10 +124,10 @@ void DrawButton()
    ObjectSetInteger(0, btnName, OBJPROP_BGCOLOR, tradingOn ? clrSeaGreen : clrFireBrick);
    ObjectSetInteger(0, btnName, OBJPROP_COLOR, clrWhite);
    ObjectSetInteger(0, btnName, OBJPROP_STATE, false);
-   Comment(StringFormat("XAUUSD EMA50 pullback | %s | lots: %s | trades today: %d/%d",
+   Comment(StringFormat("XAUUSD EMA50 pullback | %s | lots: %s | trades today: %d/%d\nToday: %s",
            tradingOn ? "ON" : "OFF (open positions keep their broker SL/TP)",
            InpLotMode == LOT_FIXED ? DoubleToString(InpFixedLots, 2) : DoubleToString(InpRiskPercent, 2) + "% risk",
-           TradesToday(), InpMaxTradesPerDay));
+           TradesToday(), InpMaxTradesPerDay, FunnelText(dayCount)));
    ChartRedraw();
 }
 
@@ -187,12 +215,101 @@ double LotsForRisk(const ENUM_ORDER_TYPE type, const double price)
 }
 
 //+------------------------------------------------------------------+
+//| Signal funnel and account protection                             |
+//+------------------------------------------------------------------+
+string FunnelText(const long &counts[])
+{
+   string text = "";
+   for(int i = 0; i < F_COUNT; i++)
+      if(i == F_SIGNAL || i == F_TRADED || counts[i] > 0)
+         text += (text == "" ? "" : ", ") + funnelNames[i] + "=" + IntegerToString(counts[i]);
+   return text;
+}
+
+int ServerDay(const datetime t) { return (int)(t / 86400); }
+
+void LoadFunnel()
+{
+   currentDay = (int)(GlobalVariableCheck(gvBase + ".fday") ? GlobalVariableGet(gvBase + ".fday") : ServerDay(TimeCurrent()));
+   for(int i = 0; i < F_COUNT; i++)
+   {
+      string key = gvBase + ".f" + IntegerToString(i);
+      dayCount[i] = GlobalVariableCheck(key) ? (long)GlobalVariableGet(key) : 0;
+      totalCount[i] = GlobalVariableCheck(key + "t") ? (long)GlobalVariableGet(key + "t") : 0;
+   }
+}
+
+void SaveFunnel()
+{
+   GlobalVariableSet(gvBase + ".fday", currentDay);
+   for(int i = 0; i < F_COUNT; i++)
+   {
+      string key = gvBase + ".f" + IntegerToString(i);
+      GlobalVariableSet(key, (double)dayCount[i]);
+      GlobalVariableSet(key + "t", (double)totalCount[i]);
+   }
+}
+
+void Count(const FUNNEL reason, const string side, const string detail)
+{
+   dayCount[reason]++; totalCount[reason]++;
+   if(reason != F_SIGNAL)
+      Print("Signal ", side, " -> ", funnelNames[reason], detail == "" ? "" : " (" + detail + ")");
+   SaveFunnel();
+}
+
+// Day roll: send yesterday's summary and reset the daily counters and the day-start equity.
+void RollDay()
+{
+   int today = ServerDay(TimeCurrent());
+   if(today == currentDay && GlobalVariableCheck(gvBase + ".daystart"))
+      return;
+   if(currentDay >= 0 && today != currentDay)
+   {
+      string summary = StringFormat("EMA50 %s daily summary %s: %s | equity %.2f",
+                       _Symbol, TimeToString((datetime)currentDay * 86400, TIME_DATE), FunnelText(dayCount),
+                       AccountInfoDouble(ACCOUNT_EQUITY));
+      Print(summary);
+      if(InpDailySummary && InpPushAlerts && !MQLInfoInteger(MQL_TESTER))
+         SendNotification(summary);
+      ArrayInitialize(dayCount, 0);
+   }
+   currentDay = today;
+   GlobalVariableSet(gvBase + ".daystart", AccountInfoDouble(ACCOUNT_EQUITY));
+   SaveFunnel();
+}
+
+// Returns "" when new entries are allowed, otherwise the reason. Locks never touch open positions:
+// they keep their broker-side SL/TP.
+string RiskLockReason()
+{
+   double equity = AccountInfoDouble(ACCOUNT_EQUITY);
+   double peak = GlobalVariableCheck(gvBase + ".peak") ? GlobalVariableGet(gvBase + ".peak") : equity;
+   if(equity > peak) peak = equity;
+   GlobalVariableSet(gvBase + ".peak", peak);
+   if(GlobalVariableCheck(gvBase + ".ddlock") && GlobalVariableGet(gvBase + ".ddlock") > 0.5)
+      return "drawdown lock active (reset with InpResetDrawdownLock)";
+   if(InpMaxDrawdownPercent > 0 && equity <= peak * (1.0 - InpMaxDrawdownPercent / 100.0))
+   {
+      GlobalVariableSet(gvBase + ".ddlock", 1.0);
+      Notify(StringFormat("EMA50 %s DRAWDOWN LOCK: equity %.2f is %.1f%% below peak %.2f. New entries stopped.",
+             _Symbol, equity, 100.0 * (1.0 - equity / peak), peak), true);
+      return "drawdown lock triggered";
+   }
+   double dayStart = GlobalVariableCheck(gvBase + ".daystart") ? GlobalVariableGet(gvBase + ".daystart") : equity;
+   if(InpDailyLossPercent > 0 && equity <= dayStart * (1.0 - InpDailyLossPercent / 100.0))
+      return StringFormat("daily loss limit %.1f%% reached", InpDailyLossPercent);
+   return "";
+}
+
+//+------------------------------------------------------------------+
 void OnTick()
 {
    datetime barTime = iTime(_Symbol, InpTimeframe, 0);
    if(barTime == 0 || barTime == lastBarTime)
       return;
    lastBarTime = barTime;
+   RollDay();
    DrawButton();
 
    double ema[];
@@ -209,31 +326,36 @@ void OnTick()
    if(!buySignal && !sellSignal)
       return;
    string side = buySignal ? "BUY" : "SELL";
+   Count(F_SIGNAL, side, "");
 
-   if(!tradingOn)                         { Notify("EMA50 " + side + " signal on " + _Symbol + " (EA is OFF, no trade)", true); return; }
-   if(HasOpenPosition())                  { Print(side, " signal skipped: a position is already open."); return; }
-   if(TradesToday() >= InpMaxTradesPerDay){ Print(side, " signal skipped: daily limit reached."); return; }
+   if(!tradingOn)                         { Count(F_OFF, side, ""); Notify("EMA50 " + side + " signal on " + _Symbol + " (EA is OFF, no trade)", true); return; }
+   if(HasOpenPosition())                  { Count(F_POSITION, side, ""); return; }
+   if(TradesToday() >= InpMaxTradesPerDay){ Count(F_DAILY_LIMIT, side, ""); return; }
+   string lockReason = RiskLockReason();
+   if(lockReason != "")                   { Count(F_RISK_LOCK, side, lockReason); return; }
    if(!TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) || !MQLInfoInteger(MQL_TRADE_ALLOWED))
-                                          { Notify("EMA50 " + side + " signal: enable Algo Trading to trade.", true); return; }
+                                          { Count(F_ALGO, side, ""); Notify("EMA50 " + side + " signal: enable Algo Trading to trade.", true); return; }
 
    MqlTick tick;
    if(!SymbolInfoTick(_Symbol, tick)) return;
-   if(tick.ask - tick.bid > InpMaxSpreadUsd) { Print(side, " skipped: spread ", DoubleToString(tick.ask - tick.bid, 2), " USD too wide."); return; }
+   if(tick.ask - tick.bid > InpMaxSpreadUsd) { Count(F_SPREAD, side, DoubleToString(tick.ask - tick.bid, 2) + " USD"); return; }
 
    int digits = (int)SymbolInfoInteger(_Symbol, SYMBOL_DIGITS);
    double price = buySignal ? tick.ask : tick.bid;
    double sl = NormalizeDouble(buySignal ? price - InpStopLossUsd : price + InpStopLossUsd, digits);
    double tp = NormalizeDouble(buySignal ? price + InpTakeProfitUsd : price - InpTakeProfitUsd, digits);
    double lots = LotsForRisk(buySignal ? ORDER_TYPE_BUY : ORDER_TYPE_SELL, price);
-   if(lots <= 0) { Notify("EMA50 " + side + " skipped: minimum lot exceeds the risk limit.", true); return; }
+   if(lots <= 0) { Count(F_LOT, side, ""); Notify("EMA50 " + side + " skipped: minimum lot exceeds the risk limit.", true); return; }
 
    bool sent = buySignal ? trade.Buy(lots, _Symbol, price, sl, tp, "EMA50 pullback BUY")
                          : trade.Sell(lots, _Symbol, price, sl, tp, "EMA50 pullback SELL");
    if(!sent || (trade.ResultRetcode() != TRADE_RETCODE_DONE && trade.ResultRetcode() != TRADE_RETCODE_PLACED))
    {
+      Count(F_ORDER_FAILED, side, IntegerToString(trade.ResultRetcode()));
       Notify(StringFormat("EMA50 %s order FAILED: %d %s", side, trade.ResultRetcode(), trade.ResultRetcodeDescription()), true);
       return;
    }
+   Count(F_TRADED, side, "");
    EnsureProtection(side);
    Notify(StringFormat("XAUUSD %s %.2f lot @ %s | SL %s | TP %s", side, lots,
           DoubleToString(trade.ResultPrice() > 0 ? trade.ResultPrice() : price, digits),

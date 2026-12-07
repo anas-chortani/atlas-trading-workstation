@@ -62,6 +62,27 @@ Only when the filter is supported does the trade card show the model's probabili
 
 The XAUUSD EMA50 package runs the same study on a full year of real MT5 data. Its result was *no skill* (AUC 0.51): an early-2026 "edge" later reversed. See [the study](strategies/xauusd_ema50/README.md#5-machine-learning-can-an-ml-filter-rescue-the-strategy).
 
+### Read-only MetaTrader 5 bridge, new in v1.2
+`src/trading_agent/mt5_bridge.py` connects Atlas to an MT5 terminal that is **already running and logged in**, and **only reads** from it.
+- It never sends, changes or closes an order, and never asks for or stores a password. A test fails the build if it ever calls anything other than the read functions.
+- It needs the official package, which is optional and Windows-only: `pip install MetaTrader5`. Atlas runs normally without it.
+- Always pass `--terminal` with the path of the terminal to read. Without it, MT5 attaches to the first terminal it finds, which could be a live account.
+
+```text
+python -m trading_agent.mt5_bridge --terminal "C:/Program Files/MetaTrader 5/terminal64.exe" candles XAUUSD --count 1000 --out bars.csv
+python -m trading_agent.mt5_bridge --terminal "..." spread-profile XAUUSD --days 30 --out spread.csv
+python -m trading_agent.mt5_bridge --terminal "..." trades --days 30 --import-journal data/workspace.sqlite3
+```
+
+(Run them with `PYTHONPATH=src`, the same as the tests.)
+
+| Command | What you get |
+|---|---|
+| `candles` | Your broker's own closed candles, with each candle's spread, in the backtester's CSV format |
+| `spread-profile` | The real bid/ask spread for each server hour, measured from tick history |
+| `trades` | Closed positions rebuilt from the deal history, with fees, swap and net profit |
+| `trades --import-journal` | Marks each matching saved Atlas opportunity as **Taken** in your trade journal, with the real fill prices, size, fees and result. A match is the same instrument and direction, opened within 4 hours after the opportunity. Each position is used once. Broker suffixes such as `XAUUSDm` are understood, and server time is converted to UTC |
+
 ### Design
 The interface is restyled in **obsidian and champagne gold**: a gold brand mark and *Premium* badge, a glass header, gold primary actions and asset chips (Forex / Gold / Bitcoin). Strategy cards mark each market's specialist strategies and highlight the strategy behind the current setup.
 

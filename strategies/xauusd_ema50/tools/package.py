@@ -13,12 +13,15 @@ FILES = [
     "mt5/XAUUSD_EMA50_Pullback.mq5",
     "mt5/XAUUSD_EMA50_Pullback.ex5",
     "mt5/ExportBars.mq5",
+    "mt5/SpreadProfile.mq5",
     "mt5/BUILD_INFO.txt",
     "backtest/ema50_backtest.py",
     "backtest/fetch_data.py",
     "backtest/data/XAUUSD_M15_last1000_mt5.csv",
     "backtest/data/XAUUSD_M15_year_mt5.csv",
     "backtest/meta_label.py",
+    "backtest/strategy_ideas.py",
+    "backtest/data/spread_profiles/MetaQuotes-Demo_XAUUSD_30d.csv",
     "tools/deploy_mt5.ps1",
 ]
 

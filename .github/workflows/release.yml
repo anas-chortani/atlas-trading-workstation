@@ -25,7 +25,8 @@ jobs:
           python strategies/xauusd_ema50/tools/audit.py
           python strategies/xauusd_ema50/backtest/ema50_backtest.py
           python strategies/xauusd_ema50/backtest/meta_label.py
-          git diff --exit-code -- strategies/xauusd_ema50/reports/python_backtest strategies/xauusd_ema50/reports/meta_label
+          python strategies/xauusd_ema50/backtest/strategy_ideas.py
+          git diff --exit-code -- strategies/xauusd_ema50/reports/python_backtest strategies/xauusd_ema50/reports/meta_label strategies/xauusd_ema50/reports/strategy_ideas
       - name: Build the delivery package
         run: python strategies/xauusd_ema50/tools/package.py --out dist
       - name: Publish the GitHub Release
