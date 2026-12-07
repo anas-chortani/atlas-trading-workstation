@@ -111,7 +111,37 @@ The EA sends an MT5 **push notification** (`SendNotification`) on every entry, f
 
 Rerun with `python strategies/xauusd_ema50/backtest/ema50_backtest.py`. Add `--spread`, `--commission` or `--balance` to change the cost and balance assumptions.
 
-## 5. CI/CD (GitHub Actions)
+## 5. Machine learning: can an ML filter rescue the strategy?
+
+**`backtest/meta_label.py`** runs a *meta-labelling* study, a well-known way to add ML on top of a rules-based strategy:
+- The EMA50 rules still decide direction.
+- A second model learns from past signals which ones reached TP first, and filters the new ones.
+- It is trained on a **full year of real MT5 bars**: 23,000 M15 candles from 4 Dec 2025 to 7 Dec 2026, which produced 487 trades.
+- Each signal is described by 12 causal features: trend, distance to EMA50, EMA slope, momentum, ATR level and regime, RSI, ADX, Bollinger-squeeze rank, candle body and hour.
+- Testing is **purged walk-forward**. The model is only ever trained on trades that had already closed and only predicts later signals. The keep rule is fixed in advance, so nothing is tuned on test data.
+
+| Out-of-sample (405 signals) | Take every signal | With ML filter |
+|---|---|---|
+| Trades | 405 | 212 |
+| Win rate | 31.9% | 32.6% |
+| Expectancy | −0.051 R | −0.030 R |
+| Profit factor | 0.93 | 0.96 |
+
+**Verdict: NOT SUPPORTED.**
+- The AUC is **0.506**, essentially a coin flip.
+- The probabilities were worse than simply predicting the average win rate.
+- The +0.02 R improvement has a 90% interval of −0.10 to +0.13 R, so it could easily be zero.
+
+The fold table in [reports/meta_label/REPORT.md](reports/meta_label/REPORT.md) shows why the walk-forward test matters:
+
+| Test period | Out-of-sample AUC |
+|---|---|
+| Feb–Jun 2026 | **0.59 and 0.67**: looks like a real edge |
+| Oct–Dec 2026 | **0.29**: worse than random |
+
+A study that stopped in June would have "discovered" a filter that then failed. For that reason the EA has **no ML filter**: adding one would only be curve-fitting. To repeat the study after more data arrives, run `python strategies/xauusd_ema50/backtest/meta_label.py --csv <new export>`. CI reruns it on every push and fails if the committed report changes.
+
+## 6. CI/CD (GitHub Actions)
 
 | Workflow | Trigger | What it does |
 |---|---|---|
@@ -135,6 +165,6 @@ Rerun with `python strategies/xauusd_ema50/backtest/ema50_backtest.py`. Add `--s
 | Forward test on a demo account | **You need to run it** for 1–2 weeks |
 | Loud mobile alert with the screen off | Done (MT5 push and TradingView app). **Video on a real phone: you need to record it** |
 | Clean source: no DLL, no locked files, no hidden code | Done, and enforced by CI |
-| Net profitability after realistic costs | **Not met.** PF 0.88 over 2026 on real ticks |
+| Net profitability after realistic costs | **Not met.** PF 0.88 over 2026 on real ticks. An ML meta-filter was tested and also failed out-of-sample |
 
 The client owns the full project-specific source code.

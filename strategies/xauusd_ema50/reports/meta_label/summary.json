@@ -1,0 +1,244 @@
+{
+  "strategy_backtest": {
+    "symbol": "XAUUSD",
+    "timeframe": "M15",
+    "candles": 23000,
+    "from": "2025-12-04 17:30",
+    "to": "2026-12-07 14:00",
+    "total_trades": 487,
+    "wins": 149,
+    "losses": 338,
+    "win_rate_pct": 30.6,
+    "profit_factor": 0.861,
+    "net_profit": -1944.28,
+    "net_profit_pct": -19.44,
+    "final_balance": 8055.72,
+    "max_drawdown": 2227.23,
+    "max_drawdown_pct": 21.94,
+    "expectancy_per_trade": -3.99,
+    "average_win": 81.01,
+    "average_loss": -41.46,
+    "largest_win": 100.0,
+    "largest_loss": -85.32,
+    "max_consecutive_losses": 18,
+    "buy_trades": 262,
+    "sell_trades": 225,
+    "exits": {
+      "TP": 149,
+      "SL": 338,
+      "END": 0
+    }
+  },
+  "meta_label": {
+    "version": "atlas-meta-label-v1",
+    "feature_names": [
+      "side_trend_ema50_200_atr",
+      "side_close_ema50_atr",
+      "side_ema50_slope5_atr",
+      "side_return16_atr",
+      "atr_pct",
+      "atr_ratio_prior64",
+      "rsi_centered_side",
+      "adx_unit",
+      "bandwidth_rank120",
+      "body_fraction",
+      "hour_sin",
+      "hour_cos"
+    ],
+    "samples": 485,
+    "method": "expanding purged walk-forward; keep signal when p >= training win rate",
+    "folds": [
+      {
+        "train": 80,
+        "purged": 0,
+        "test": 81,
+        "from": 1770638400,
+        "to": 1775653200,
+        "baseline": {
+          "trades": 81,
+          "win_rate": 0.284,
+          "expectancy_r": -0.1553,
+          "profit_factor": 0.785,
+          "total_r": -12.58
+        },
+        "filtered": {
+          "trades": 39,
+          "win_rate": 0.359,
+          "expectancy_r": 0.0705,
+          "profit_factor": 1.109,
+          "total_r": 2.75
+        },
+        "auc": 0.5937
+      },
+      {
+        "train": 160,
+        "purged": 1,
+        "test": 81,
+        "from": 1775654100,
+        "to": 1780938900,
+        "baseline": {
+          "trades": 81,
+          "win_rate": 0.3333,
+          "expectancy_r": -0.0067,
+          "profit_factor": 0.99,
+          "total_r": -0.54
+        },
+        "filtered": {
+          "trades": 39,
+          "win_rate": 0.4359,
+          "expectancy_r": 0.3021,
+          "profit_factor": 1.53,
+          "total_r": 11.78
+        },
+        "auc": 0.666
+      },
+      {
+        "train": 242,
+        "purged": 0,
+        "test": 81,
+        "from": 1780959600,
+        "to": 1786077000,
+        "baseline": {
+          "trades": 81,
+          "win_rate": 0.3086,
+          "expectancy_r": -0.081,
+          "profit_factor": 0.884,
+          "total_r": -6.56
+        },
+        "filtered": {
+          "trades": 44,
+          "win_rate": 0.3182,
+          "expectancy_r": -0.0523,
+          "profit_factor": 0.924,
+          "total_r": -2.3
+        },
+        "auc": 0.4921
+      },
+      {
+        "train": 323,
+        "purged": 0,
+        "test": 81,
+        "from": 1786082400,
+        "to": 1791280800,
+        "baseline": {
+          "trades": 81,
+          "win_rate": 0.358,
+          "expectancy_r": 0.0677,
+          "profit_factor": 1.104,
+          "total_r": 5.48
+        },
+        "filtered": {
+          "trades": 45,
+          "win_rate": 0.3333,
+          "expectancy_r": -0.0067,
+          "profit_factor": 0.99,
+          "total_r": -0.3
+        },
+        "auc": 0.4476
+      },
+      {
+        "train": 404,
+        "purged": 0,
+        "test": 81,
+        "from": 1791405900,
+        "to": 1796630400,
+        "baseline": {
+          "trades": 81,
+          "win_rate": 0.3086,
+          "expectancy_r": -0.081,
+          "profit_factor": 0.884,
+          "total_r": -6.56
+        },
+        "filtered": {
+          "trades": 45,
+          "win_rate": 0.2,
+          "expectancy_r": -0.408,
+          "profit_factor": 0.495,
+          "total_r": -18.36
+        },
+        "auc": 0.2857
+      }
+    ],
+    "verdict": "not_supported",
+    "note": "No predictive skill out-of-sample (AUC 0.5056, Brier 0.2253 vs base rate 0.2171). The outcomes of these signals were not predictable from the features; take or skip signals on the base rules only.",
+    "out_of_sample": {
+      "baseline": {
+        "trades": 405,
+        "win_rate": 0.3185,
+        "expectancy_r": -0.0513,
+        "profit_factor": 0.926,
+        "total_r": -20.76
+      },
+      "filtered": {
+        "trades": 212,
+        "win_rate": 0.3255,
+        "expectancy_r": -0.0303,
+        "profit_factor": 0.955,
+        "total_r": -6.43
+      },
+      "kept_fraction": 0.5235,
+      "expectancy_improvement_r": 0.021,
+      "improvement_90pct_interval": [
+        -0.0949,
+        0.1276
+      ],
+      "auc": 0.5056,
+      "brier": 0.22528,
+      "baseline_brier": 0.21706
+    },
+    "final_model": {
+      "trained_on": 485,
+      "base_rate": 0.3052,
+      "coefficients": [
+        {
+          "feature": "bandwidth_rank120",
+          "weight": -0.0839
+        },
+        {
+          "feature": "side_return16_atr",
+          "weight": 0.0686
+        },
+        {
+          "feature": "hour_cos",
+          "weight": -0.0652
+        },
+        {
+          "feature": "atr_ratio_prior64",
+          "weight": 0.0497
+        },
+        {
+          "feature": "atr_pct",
+          "weight": -0.0389
+        },
+        {
+          "feature": "adx_unit",
+          "weight": -0.0386
+        },
+        {
+          "feature": "side_trend_ema50_200_atr",
+          "weight": 0.0306
+        },
+        {
+          "feature": "body_fraction",
+          "weight": 0.0299
+        },
+        {
+          "feature": "rsi_centered_side",
+          "weight": 0.0282
+        },
+        {
+          "feature": "side_ema50_slope5_atr",
+          "weight": -0.0205
+        },
+        {
+          "feature": "side_close_ema50_atr",
+          "weight": -0.0088
+        },
+        {
+          "feature": "hour_sin",
+          "weight": 0.0021
+        }
+      ]
+    }
+  }
+}

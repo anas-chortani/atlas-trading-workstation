@@ -17,6 +17,8 @@ FILES = [
     "backtest/ema50_backtest.py",
     "backtest/fetch_data.py",
     "backtest/data/XAUUSD_M15_last1000_mt5.csv",
+    "backtest/data/XAUUSD_M15_year_mt5.csv",
+    "backtest/meta_label.py",
     "tools/deploy_mt5.ps1",
 ]
 

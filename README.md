@@ -42,6 +42,26 @@ The panel shows trades, win rate, profit factor, expectancy in R, maximum drawdo
 ### Machine learning
 The research lab adds a causal **trend & compression feature group**: ADX strength, the +DI/−DI spread and the Bollinger-bandwidth percentile over the prior 120 bars. These are the market states the BTC squeeze and gold breakout strategies depend on. The group goes through the same development-only coverage gating, nested chronological validation, sealed holdout and drift checks as the other groups. It is used only if it earns its place.
 
+### ML signal filter (meta-labelling), new in v1.1
+Every Strategy Lab replay now also trains a **meta-labelling** model (`trading_agent/meta_labeling.py`):
+- It learns from past signals which ones reached TP first, using 12 causal features signed by trade side: trend, distance from EMA50, EMA slope, momentum, ATR level and regime, RSI, ADX, Bollinger-squeeze rank, candle body and hour.
+- Validation is an expanding **purged walk-forward**. Training trades must have exited before each test window, with an embargo. Scaling is fitted on training data only.
+- The keep rule is fixed in advance: keep a signal when its probability is at least the training win rate.
+- A seeded bootstrap interval measures the improvement over taking every signal.
+
+The panel reports one of these verdicts:
+
+| Verdict | Meaning |
+|---|---|
+| **Supported** | Out-of-sample AUC ≥ 0.55, Brier score better than the base rate, and a positive improvement whose 90% lower bound is above zero |
+| Weak | Better than chance, but the improvement is not reliable |
+| No ML edge | No skill out-of-sample |
+| Needs more trades | Too few replayed signals to train and test |
+
+Only when the filter is supported does the trade card show the model's probability for the current signal. Otherwise no ML number is shown.
+
+The XAUUSD EMA50 package runs the same study on a full year of real MT5 data. Its result was *no skill* (AUC 0.51): an early-2026 "edge" later reversed. See [the study](strategies/xauusd_ema50/README.md#5-machine-learning-can-an-ml-filter-rescue-the-strategy).
+
 ### Design
 The interface is restyled in **obsidian and champagne gold**: a gold brand mark and *Premium* badge, a glass header, gold primary actions and asset chips (Forex / Gold / Bitcoin). Strategy cards mark each market's specialist strategies and highlight the strategy behind the current setup.
 

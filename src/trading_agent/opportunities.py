@@ -11,6 +11,7 @@ import math
 import time
 
 from .core import Candle, calculate_features, validate_candles, validate_spec
+from . import meta_labeling
 from .timeframes import normalize_timeframe, timeframe_seconds
 
 BAR_SECONDS = 900
@@ -588,6 +589,7 @@ LAB_HORIZON = 32
 LAB_MIN_TRADES = 20
 LAB_OOS_FRACTION = .3
 _LAB_CACHE: dict = {}
+_META_CACHE: dict = {}
 
 
 def _lab_stats(trades):
@@ -669,7 +671,8 @@ def strategy_lab(candles, features, spec, asset_class="fx", bar_seconds=BAR_SECO
             continue
         move = (exit_price - entry) if buy else (entry - exit_price)
         trades.append({"strategy": candidate["strategy"], "direction": candidate["direction"],
-                       "opened_at": nxt.timestamp,
+                       "opened_at": nxt.timestamp, "index": index,
+                       "exit_at": candles[exit_index].timestamp + bar_seconds,
                        "r": round((move - plan["cost_allowance"]) / risk, 4)})
         index = exit_index + 1
     split = int(len(trades) * (1 - LAB_OOS_FRACTION))
@@ -694,9 +697,15 @@ def strategy_lab(candles, features, spec, asset_class="fx", bar_seconds=BAR_SECO
               "disclaimer": ("Historical replay of provider candles with a modelled cost allowance. Conservative "
                              "same-bar SL/TP handling, no slippage model, no swaps. Past results do not predict "
                              "future returns.")}
+    samples = [{"time": candles[t["index"]].timestamp + bar_seconds, "exit_time": t["exit_at"], "r": t["r"],
+                "x": meta_labeling.signal_features(candles, features, t["index"], t["direction"])} for t in trades]
+    meta = meta_labeling.walk_forward(samples, embargo_seconds=bar_seconds)
+    result["meta_filter"] = meta_labeling.public(meta)
     if len(_LAB_CACHE) > 12:
         _LAB_CACHE.clear()
+        _META_CACHE.clear()
     _LAB_CACHE[key] = result
+    _META_CACHE[key] = meta
     return result
 
 
@@ -855,6 +864,11 @@ def _analyze_one(symbol, candles, supplied_specs, context, now, timeframe="M15")
         result["reasons"] = candidate["reasons"]
         return result
     plan = _plan(candles, features, len(candles) - 1, candidate, spec)
+    meta = next(iter(v for k, v in _META_CACHE.items() if k[0] == symbol and k[3] == len(candles)
+                     and k[4] == candles[-1].timestamp), None)
+    if meta is not None:
+        result["meta_score"] = meta_labeling.score_signal(
+            meta, meta_labeling.signal_features(candles, features, len(candles) - 1, candidate["direction"]))
     if plan is None:
         result["reasons"] = ["A pattern appeared, but its stop/target geometry or nearby opposing level does not leave enough reward for the modelled risk."]
         return result

@@ -148,3 +148,23 @@ class SourceHygieneTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MetaLabelStudyTests(unittest.TestCase):
+    def test_study_runs_and_reports_out_of_sample_only(self):
+        import meta_label
+        with tempfile.TemporaryDirectory() as tmp:
+            result = meta_label.main(["--csv", str(HERE / "backtest" / "data" / "XAUUSD_M15_last1000_mt5.csv"),
+                                      "--report-dir", tmp])
+            report = (Path(tmp) / "REPORT.md").read_text(encoding="utf-8")
+        self.assertEqual(result["verdict"], "insufficient")  # 20 trades cannot train a model
+        self.assertIn("Verdict: INSUFFICIENT", report)
+
+    def test_committed_year_study_is_honest(self):
+        import json
+        summary = json.loads((HERE / "reports" / "meta_label" / "summary.json").read_text(encoding="utf-8"))
+        meta = summary["meta_label"]
+        self.assertGreaterEqual(meta["samples"], 400)
+        self.assertIn(meta["verdict"], ("supported", "weak", "not_supported"))
+        if meta["out_of_sample"]["auc"] < .55:
+            self.assertNotEqual(meta["verdict"], "supported")

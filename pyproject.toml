@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "forex-research-assistant"
-version = "1.0.0"
+version = "1.1.0"
 description = "Local multi-market (Forex, gold, Bitcoin) chart workstation, stock momentum screener and validated ML research"
 requires-python = ">=3.12"
 dependencies = []

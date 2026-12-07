@@ -24,7 +24,8 @@ jobs:
           python -m unittest discover -s strategies/xauusd_ema50/tests
           python strategies/xauusd_ema50/tools/audit.py
           python strategies/xauusd_ema50/backtest/ema50_backtest.py
-          git diff --exit-code -- strategies/xauusd_ema50/reports/python_backtest
+          python strategies/xauusd_ema50/backtest/meta_label.py
+          git diff --exit-code -- strategies/xauusd_ema50/reports/python_backtest strategies/xauusd_ema50/reports/meta_label
       - name: Build the delivery package
         run: python strategies/xauusd_ema50/tools/package.py --out dist
       - name: Publish the GitHub Release
